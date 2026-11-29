@@ -179,7 +179,7 @@ Tìm kiếm AI cần thêm Python service. Cài dependency một lần trong mô
 ai-service\.venv\Scripts\python.exe -m pip install -r ai-service\requirements.txt
 ~~~
 
-Sau đó `pnpm dev:all` sẽ khởi động thêm AI service tại `http://127.0.0.1:8000`. Trong trang tìm phòng, nhập câu mô tả tự nhiên rồi chọn **Tìm bằng AI**. AI chỉ phân tích bộ lọc và xếp hạng; giá, trạng thái phòng và tiện ích bắt buộc vẫn được lọc bằng PostgreSQL.
+Sau đó `pnpm dev:all` sẽ khởi động thêm AI service tại `http://127.0.0.1:8000`. Trong trang tìm phòng, nhập câu mô tả tự nhiên rồi chọn **Tìm bằng AI**. Hệ thống chuẩn hóa dấu tiếng Việt và tự sửa lỗi gõ gần đúng ở tên quận/huyện trước khi phân tích bộ lọc; AI dùng semantic ranking để xếp hạng kết quả, còn giá, trạng thái phòng và tiện ích bắt buộc vẫn được lọc bằng PostgreSQL.
 
 `pnpm dev` hoặc `npm run dev` chỉ chạy giao diện, không khởi động backend. Nếu giao diện đã chạy riêng, mở terminal thứ hai tại thư mục gốc và chạy:
 
