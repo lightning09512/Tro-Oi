@@ -128,14 +128,14 @@ input, textarea { caret-color: var(--teal-dark); }
 .location-picker-dropdown-header p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 .location-picker-overlay .location-picker-close-btn { width: 36px; height: 36px; flex: none; border-radius: 10px; background: #f1f5f0; color: var(--ink); border: none; display: grid; place-items: center; }
 .location-picker-overlay .location-custom-fields { display: grid; gap: 12px; padding: 0; }
-.location-picker-overlay .custom-select-field { border: 1px solid #d6e1d8; border-radius: 12px; background: white; padding: 0; overflow: hidden; }
+.location-picker-overlay .custom-select-field { border: 1px solid #d6e1d8; border-radius: 12px; background: white; padding: 0; overflow: visible !important; }
 .location-picker-overlay .custom-select-trigger { display: flex; flex-direction: column; align-items: stretch; text-align: left; width: 100%; min-height: 78px; padding: 12px 16px; border: 0; background: transparent; line-height: 1.5; }
 .location-picker-overlay .custom-select-label { display: block; position: static; margin: 0 0 6px; padding: 0; font-size: 12px; line-height: 1.5; color: #5f7165; text-transform: none; transform: none; letter-spacing: 0; }
 .location-picker-overlay .custom-select-value-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .location-picker-overlay .custom-select-value { color: var(--ink); font-size: 15px; font-weight: 600; }
 .location-picker-overlay .custom-select-value.is-placeholder { font-weight: 400; color: #657168; }
 .location-picker-overlay .custom-select-field.is-disabled { background: #f4f6f2; opacity: .7; }
-.location-picker-overlay .custom-select-menu { position: static; display: grid; inset: auto; width: 100%; max-height: 180px; overflow-y: auto; margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; transform: none; padding: 4px; }
+.location-picker-overlay .custom-select-menu { position: static !important; display: grid !important; inset: auto !important; width: 100% !important; max-height: 180px !important; overflow-y: auto !important; margin: 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important; padding: 4px !important; }
 .location-picker-overlay .custom-select-option { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 12px; min-height: 44px; font-size: 14px; background: white; color: var(--ink); border: none; border-radius: 8px; text-align: left; }
 .location-picker-overlay .custom-select-option:is(:hover, :focus, .is-selected) { background: #edf5ee; color: var(--teal-dark); }
 .location-picker-overlay .location-picker-footer { display: flex; gap: 12px; border-top: 1px solid var(--line); margin-top: 20px; padding: 20px 0 0; background: white; position: sticky; bottom: -24px; }
