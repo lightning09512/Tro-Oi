@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react"
 import { useNavigate, useParams } from "react-router"
 import { Button, Icon } from "@/components/common/legacy"
 import useAuth from "@/hooks/useAuth"
@@ -7,6 +7,8 @@ import { useToast } from "@/contexts/ToastContext"
 import { apiRequest, isApiMode } from "@/services/apiClient"
 import AmenityPicker from "@/components/common/AmenityPicker"
 import { mergeProjectAmenities } from "@/constants/amenities"
+
+const MapCoordinatePickerModal = lazy(() => import("@/components/maps/MapCoordinatePickerModal"))
 
 function parseVndDigits(value: string): number {
   const digits = value.replace(/\D/g, "")
@@ -61,6 +63,7 @@ export default function ListingEditorPage() {
   const uploadingRef = useRef(false)
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState("")
+  const [mapPickerOpen, setMapPickerOpen] = useState(false)
 
   useEffect(() => {
     if (!existing) return
@@ -240,7 +243,40 @@ export default function ListingEditorPage() {
             <div className="editor-fields-two">
               <label className="form-field"><span>Khu vực / Địa chỉ <b>*</b></span><input required minLength={2} maxLength={300} value={form.location} onChange={(event) => update("location", event.target.value)} placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố" autoComplete="street-address"/></label>
               <label className="form-field"><span>Loại phòng</span><select value={form.type} onChange={(event) => update("type", event.target.value)}>{roomTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
-              {isApiMode && <><label className="form-field"><span>Vĩ độ bản đồ (tùy chọn)</span><input type="number" min="-90" max="90" step="any" value={form.latitude} onChange={(event) => update("latitude", event.target.value)} placeholder="Ví dụ: 10.7769"/></label><label className="form-field"><span>Kinh độ bản đồ (tùy chọn)</span><input type="number" min="-180" max="180" step="any" value={form.longitude} onChange={(event) => update("longitude", event.target.value)} placeholder="Ví dụ: 106.7009"/><small>Chỉ nhập tọa độ đã kiểm tra chính xác tại vị trí phòng.</small></label></>}
+              <label className="form-field"><span>Vĩ độ bản đồ (tùy chọn)</span><input type="number" min="-90" max="90" step="any" value={form.latitude} onChange={(event) => update("latitude", event.target.value)} placeholder="Ví dụ: 10.7769"/></label>
+              <label className="form-field"><span>Kinh độ bản đồ (tùy chọn)</span><input type="number" min="-180" max="180" step="any" value={form.longitude} onChange={(event) => update("longitude", event.target.value)} placeholder="Ví dụ: 106.7009"/></label>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginTop: "14px" }}>
+              <button
+                type="button"
+                onClick={() => setMapPickerOpen(true)}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "7px",
+                  minHeight: "40px",
+                  padding: "8px 14px",
+                  borderRadius: "10px",
+                  border: "1px solid #2f7a4b",
+                  background: "#edf5ee",
+                  color: "#245f3b",
+                  fontSize: "13.5px",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                <Icon name="pin" size={15} />
+                <span>{form.latitude && form.longitude ? "Đổi vị trí trên bản đồ" : "Chọn vị trí trên bản đồ"}</span>
+              </button>
+              {form.latitude && form.longitude ? (
+                <small style={{ color: "#245f3b", fontSize: "12.5px", fontWeight: 500 }}>
+                  Tọa độ đã chọn: {form.latitude}, {form.longitude}
+                </small>
+              ) : (
+                <small style={{ color: "#657168", fontSize: "12px" }}>
+                  Có thể chọn trực tiếp trên bản đồ hoặc để trống để hệ thống tự ước lượng theo địa chỉ.
+                </small>
+              )}
             </div>
           </section>
 
@@ -265,11 +301,6 @@ export default function ListingEditorPage() {
                     đ / tháng
                   </span>
                 </div>
-                <small>
-                  {parseVndDigits(form.price) > 0
-                    ? `${parseVndDigits(form.price).toLocaleString("vi-VN")}đ / tháng`
-                    : "Nhập số tiền thực tế (ví dụ: nhập 3500000 thành 3.500.000đ)."}
-                </small>
               </label>
               <label className="form-field">
                 <span>Tiền cọc</span>
@@ -291,11 +322,6 @@ export default function ListingEditorPage() {
                   autoComplete="off"
                   style={{ fontVariantNumeric: "tabular-nums" }}
                 />
-                <small>
-                  {/^[\d.]+$/.test(form.deposit.trim()) && parseVndDigits(form.deposit) > 0
-                    ? `${parseVndDigits(form.deposit).toLocaleString("vi-VN")}đ`
-                    : "Có thể nhập số tiền (VD: 5000000 thành 5.000.000đ) hoặc ghi “Thỏa thuận”."}
-                </small>
               </label>
               <label className="form-field"><span>Diện tích (m²) <b>*</b></span><input required type="number" min="1" max="10000" step="0.1" value={form.area} onChange={(event) => update("area", event.target.value)} placeholder="Ví dụ: 25"/></label>
             </div>
@@ -449,6 +475,20 @@ export default function ListingEditorPage() {
           <div className="editor-submit"><span>{existing ? "Nội dung cập nhật sẽ được gửi duyệt lại trước khi hiển thị." : "Tin mới sẽ ở trạng thái chờ duyệt trước khi hiển thị."}</span><Button icon="send" disabled={saving || uploading || saved}>{saving ? "Đang lưu tin…" : saved ? "Đã gửi duyệt" : existing ? "Lưu và gửi duyệt lại" : "Gửi duyệt tin"}</Button></div>
         </form>}
       </div>
+      {mapPickerOpen && (
+        <Suspense fallback={null}>
+          <MapCoordinatePickerModal
+            open={mapPickerOpen}
+            initialLatitude={form.latitude}
+            initialLongitude={form.longitude}
+            locationHint={form.location}
+            onClose={() => setMapPickerOpen(false)}
+            onConfirm={(lat, lng) => {
+              setForm((current) => ({ ...current, latitude: lat, longitude: lng }))
+            }}
+          />
+        </Suspense>
+      )}
     </main>
   )
 }
