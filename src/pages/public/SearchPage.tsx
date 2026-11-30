@@ -9,6 +9,8 @@ import useDialogFocus from "@/hooks/useDialogFocus"
 import LocationPicker from "@/components/common/LocationPicker"
 import { isValidMapPosition } from "@/utils/mapCoordinates"
 import { RoomCardSkeletonGrid } from "@/components/common/Skeletons"
+import AmenityPicker from "@/components/common/AmenityPicker"
+import { matchesAmenity, mergeProjectAmenities } from "@/constants/amenities"
 
 const RoomMap = lazy(() => import("@/components/maps/RoomMap"))
 
@@ -101,13 +103,6 @@ function Filters({
       onChange({ [key]: event.target.value })
     }
 
-  const toggleAmenity = (amenity: string, checked: boolean) => {
-    const next = checked
-      ? [...filters.amenities, amenity]
-      : filters.amenities.filter((value) => value !== amenity)
-    onChange({ amenities: next })
-  }
-
   const toggleRoomType = (type: string, checked: boolean) => {
     const next = checked
       ? [...filters.roomType, type]
@@ -191,16 +186,15 @@ function Filters({
       </div>
       <div className="filter-group">
         <label>Tiện ích</label>
-        {amenities.map((amenity) => (
-          <label className="check" key={amenity}>
-            <input
-              type="checkbox"
-              checked={filters.amenities.includes(amenity)}
-              onChange={(event) => toggleAmenity(amenity, event.target.checked)}
-            />
-            <span>{amenity}</span>
-          </label>
-        ))}
+        <AmenityPicker
+          options={amenities}
+          selected={filters.amenities}
+          onChange={(nextAmenities) => onChange({ amenities: nextAmenities })}
+          title="Bảng chọn lọc tiện ích"
+          buttonLabel="Mở bảng chọn tiện ích"
+          emptyText="Chọn tiện ích để lọc phòng phù hợp."
+          compact
+        />
       </div>
       {!hideApplyButton && <Button onClick={onApply}>Áp dụng bộ lọc</Button>}
     </aside>
@@ -212,7 +206,7 @@ export default function SearchPage() {
   const roomTypes = categories
     .filter((item) => item.type === "Loại phòng" && item.status === "active" && item.name !== "Chuyển nhượng")
     .map((item) => item.name)
-  const amenities = categories.filter((item) => item.type === "Tiện ích" && item.status === "active").map((item) => item.name)
+  const categoryAmenities = categories.filter((item) => item.type === "Tiện ích" && item.status === "active").map((item) => item.name)
   const listingLocations = useMemo(
     () => listings.filter((listing) => listing.status === "active").map((listing) => listing.location),
     [listings],
@@ -221,6 +215,7 @@ export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const queryString = searchParams.toString()
   const initialFilters = readFilters(searchParams)
+  const amenities = mergeProjectAmenities(categoryAmenities, initialFilters.amenities)
   const [draftFilters, setDraftFilters] = useState(initialFilters)
   const [appliedFilters, setAppliedFilters] = useState(initialFilters)
   const [sort, setSort] = useState(searchParams.get("sort") ?? "newest")
@@ -337,7 +332,7 @@ export default function SearchPage() {
         const matchesMaxPrice =
           !appliedFilters.maxPrice || room.priceValue <= maxPrice
         const matchesAmenities = appliedFilters.amenities.every((amenity) =>
-          room.amenities.includes(amenity),
+          matchesAmenity(room.amenities, amenity),
         )
         const matchesType =
           appliedFilters.roomType.length === 0 ||
