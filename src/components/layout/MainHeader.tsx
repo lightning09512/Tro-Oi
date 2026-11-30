@@ -4,6 +4,7 @@ import { Icon } from "@/components/common/legacy"
 import BrandMark from "@/components/common/BrandMark"
 import LocationPicker from "@/components/common/LocationPicker"
 import NotificationPopover from "@/components/common/NotificationPopover"
+import { VerifiedTick, VipRoleBadge, vipAvatarFrameStyle } from "@/components/common/VipUserBadge"
 import useAuth from "@/hooks/useAuth"
 import { usePlatform } from "@/contexts/PlatformContext"
 
@@ -279,10 +280,13 @@ export default function MainHeader() {
                   aria-label="Mở menu tài khoản"
                   title="Mở menu tài khoản"
                 >
-                  <span className="inline-grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#e9f2eb] text-[13px] font-bold text-[#245f3b]">
+                  <span
+                    className="inline-grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#e9f2eb] text-[13px] font-bold text-[#245f3b]"
+                    style={vipAvatarFrameStyle(user.vipTier)}
+                  >
                     {user.avatarUrl ? (
                       <img
-                        className="size-full object-cover"
+                        className="size-full rounded-full object-cover"
                         src={user.avatarUrl}
                         alt=""
                         onError={(e) => {
@@ -291,18 +295,21 @@ export default function MainHeader() {
                         }}
                       />
                     ) : (
-                      <img className="size-full object-cover" src="/images/avatars/default-brand-avatar.png" alt="" />
+                      <img className="size-full rounded-full object-cover" src="/images/avatars/default-brand-avatar.png" alt="" />
                     )}
                   </span>
                   <Icon name="down" size={15} />
                 </button>
                 {avatarOpen && (
-                  <div className="header-account-menu absolute right-0 top-[calc(100%+8px)] z-[90] w-[min(260px,calc(100vw-32px))] rounded-2xl border border-[#e1e8e2] bg-white p-2 shadow-[0_16px_36px_rgb(29_58_38_/_0.14)]">
+                  <div className="header-account-menu absolute right-0 top-[calc(100%+8px)] z-[90] w-[min(275px,calc(100vw-32px))] rounded-2xl border border-[#e1e8e2] bg-white p-2 shadow-[0_16px_36px_rgb(29_58_38_/_0.14)]">
                     <div className="mb-1.5 flex items-center gap-3 border-b border-[#e5ece6] px-2 py-2.5">
-                      <span className="inline-grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#e9f2eb] text-[13px] font-bold text-[#245f3b]">
+                      <span
+                        className="inline-grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#e9f2eb] text-[13px] font-bold text-[#245f3b]"
+                        style={vipAvatarFrameStyle(user.vipTier)}
+                      >
                         {user.avatarUrl ? (
                           <img
-                            className="size-full object-cover"
+                            className="size-full rounded-full object-cover"
                             src={user.avatarUrl}
                             alt=""
                             onError={(e) => {
@@ -311,12 +318,17 @@ export default function MainHeader() {
                             }}
                           />
                         ) : (
-                          <img className="size-full object-cover" src="/images/avatars/default-brand-avatar.png" alt="" />
+                          <img className="size-full rounded-full object-cover" src="/images/avatars/default-brand-avatar.png" alt="" />
                         )}
                       </span>
-                      <div>
-                        <strong className="block text-[13px] font-bold text-[#26382e]">{user.name}</strong>
-                        <small className="text-xs text-[#718078]">{roleLabels[user.role]}</small>
+                      <div className="min-w-0">
+                        <strong className="flex items-center gap-1 text-[13px] font-bold text-[#26382e]">
+                          <span className="truncate">{user.name}</span>
+                          <VerifiedTick tier={user.vipTier} size={14} />
+                        </strong>
+                        <div className="mt-0.5">
+                          <VipRoleBadge role={user.role} vipTier={user.vipTier} vipTitle={user.vipTitle} />
+                        </div>
                       </div>
                     </div>
                     <button className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] text-[#384b3e] hover:bg-[#edf5ee] hover:text-[#245f3b]" onClick={() => { setAvatarOpen(false); navigate(user.role === "admin" ? "/admin" : "/trang-ca-nhan"); }}>

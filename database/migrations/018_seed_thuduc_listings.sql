@@ -31,7 +31,7 @@ VALUES
     12,
     3,
     3,
-    '8f57a91f-05f1-45bb-b87b-208a30e59a78'
+    (SELECT id FROM categories WHERE type = 'Loại phòng' AND name = 'Phòng trọ' LIMIT 1)
   ),
   (
     'tromoi-thuduc-le-van-chi',
@@ -53,11 +53,11 @@ VALUES
     18,
     5,
     3,
-    '8f57a91f-05f1-45bb-b87b-208a30e59a78'
+    (SELECT id FROM categories WHERE type = 'Loại phòng' AND name = 'Phòng trọ' LIMIT 1)
   ),
   (
     'tromoi-thuduc-to-vinh-dien',
-    'user-landlord-01',
+    COALESCE((SELECT id FROM users WHERE id = 'user-landlord-01'), 'demo-landlord-01'),
     'Phòng trọ sinh viên giá rẻ Tô Vĩnh Diện, TP. Thủ Đức (gần Làng Đại học)',
     'Phòng trọ sinh viên giá rẻ gần KTX Khu A và Khu B Làng Đại học Quốc Gia TP.HCM. Phòng sạch sẽ, có gác lửng, WC riêng, giờ giấc tự do. Khu vực an ninh, nhiều quán ăn sinh viên giá rẻ, trạm xe buýt thuận tiện đi các trường ĐH Bách Khoa CS2, ĐH CNTT, ĐH KHTN.',
     2000000,
@@ -75,7 +75,7 @@ VALUES
     25,
     8,
     3,
-    '8f57a91f-05f1-45bb-b87b-208a30e59a78'
+    (SELECT id FROM categories WHERE type = 'Loại phòng' AND name = 'Phòng trọ' LIMIT 1)
   )
 ON CONFLICT (id) DO UPDATE SET
   title = EXCLUDED.title,

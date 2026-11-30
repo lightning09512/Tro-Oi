@@ -18,6 +18,7 @@ interface AuthContextValue {
   register: (payload: RegisterPayload) => Promise<AuthUser>
   logout: () => void
   updateUser: (user: AuthUser) => Promise<void>
+  refreshUser: () => Promise<AuthUser | null>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
@@ -67,6 +68,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authService.logout()
     setUser(null)
   }, [])
+  const refreshUser = useCallback(async () => {
+    if (!isApiMode) return user
+    const result = await apiRequest<{ user: AuthUser }>("auth/me")
+    const nextUser = result.user
+    if (nextUser && (!nextUser.avatarUrl || nextUser.avatarUrl.trim() === "")) {
+      nextUser.avatarUrl = "/images/avatars/default-brand-avatar.png"
+    }
+    setUser(nextUser)
+    if (nextUser) {
+      const storage = window.localStorage.getItem("trooi_session_user") ? window.localStorage : window.sessionStorage
+      storage.setItem("trooi_session_user", JSON.stringify(nextUser))
+    }
+    return nextUser
+  }, [user])
+
   const value = useMemo(
     () => ({
       user,
@@ -79,8 +95,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await authService.updateProfile(nextUser)
         setUser(nextUser)
       },
+      refreshUser,
     }),
-    [user, login, requestRegistrationCode, register, logout],
+    [user, login, requestRegistrationCode, register, logout, refreshUser],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

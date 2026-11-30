@@ -9,7 +9,7 @@ import {
 } from "react"
 import { conversations } from "@/mocks/content"
 import { mockUsers } from "@/mocks/users"
-import type { AuthUser } from "@/types/auth"
+import type { AuthUser, VipTier } from "@/types/auth"
 import useAuth from "@/hooks/useAuth"
 import { apiRequest, isApiMode } from "@/services/apiClient"
 import { ALL_PROJECT_AMENITIES } from "@/constants/amenities"
@@ -37,6 +37,7 @@ export type RentalListing = {
   ownerId: string
   ownerName: string
   ownerAvatarUrl?: string
+  ownerVipTier?: VipTier
   isReferenceListing?: boolean
   phone?: string
   deposit: string
@@ -46,6 +47,10 @@ export type RentalListing = {
   views: number
   contacts: number
   createdAt: string
+  isVip?: boolean
+  vipPriority?: number
+  vipBadge?: string
+  vipExpiresAt?: string
 }
 
 export interface PostComment {
@@ -76,6 +81,7 @@ export interface ForumPost {
   name: string
   initials: string
   avatarUrl?: string
+  authorVipTier?: VipTier
   time: string
   content: string
   image: string
@@ -419,6 +425,7 @@ interface PlatformContextValue {
   connectionState: "demo" | "loading" | "ready" | "error"
   connectionError: string
   refreshMessages: () => Promise<void>
+  refreshListings: () => Promise<void>
   saveListing: (value: RentalListing) => Promise<void>
   deleteListing: (id: string) => Promise<void>
   setListingStatus: (id: string, status: ListingStatus, currentTenantId?: string | null) => Promise<void>
@@ -564,6 +571,20 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
     if (result) setMessages(result.items)
   }, [user?.id, user?.role])
 
+  const refreshListings = useCallback(async () => {
+    if (!isApiMode) return
+    const admin = user?.role === "admin"
+    const landlord = user?.role === "landlord"
+    const [publicListings, privateListings] = await Promise.all([
+      apiRequest<{ items: RentalListing[] }>(admin ? "admin/listings" : "listings?limit=60"),
+      landlord ? apiRequest<{ items: RentalListing[] }>("listings/mine") : Promise.resolve({ items: [] as RentalListing[] }),
+    ])
+    const merged = [publicListings.items, privateListings.items].flat()
+      .filter((item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index)
+      .map((item) => ({ ...item, isReferenceListing: item.isReferenceListing ?? item.id.startsWith("tromoi-") }))
+    setListings(merged)
+  }, [user?.id, user?.role])
+
   const value = useMemo<PlatformContextValue>(() => ({
     listings,
     posts: feedPosts,
@@ -576,6 +597,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
     connectionState,
     connectionError,
     refreshMessages,
+    refreshListings,
     saveListing: async (item) => {
       if (isApiMode) {
         const existing = listings.some((value) => value.id === item.id)
@@ -881,7 +903,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       }
       setReviews((current) => current.filter((item) => item.id !== id))
     },
-  }), [listings, feedPosts, users, reports, messages, categories, reviews, notifications, connectionState, connectionError, user, refreshMessages])
+  }), [listings, feedPosts, users, reports, messages, categories, reviews, notifications, connectionState, connectionError, user, refreshMessages, refreshListings])
 
   return <PlatformContext.Provider value={value}>{children}</PlatformContext.Provider>
 }

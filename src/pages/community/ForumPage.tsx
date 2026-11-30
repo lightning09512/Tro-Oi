@@ -8,6 +8,7 @@ import {
   type ForumPost,
   type PostComment,
 } from "@/contexts/PlatformContext"
+import { VerifiedTick, vipAvatarFrameStyle } from "@/components/common/VipUserBadge"
 import { useToast } from "@/contexts/ToastContext"
 import useAuth from "@/hooks/useAuth"
 import { apiRequest, isApiMode } from "@/services/apiClient"
@@ -568,6 +569,7 @@ function PostCard({
             className="profile-avatar-link"
             to={`/nguoi-dung/${post.authorId}`}
             aria-label={`Xem hồ sơ ${post.name}`}
+            style={{ display: "inline-flex", borderRadius: "9999px", ...(vipAvatarFrameStyle(post.authorVipTier) ?? {}) }}
           >
             <ProfileAvatar
               name={post.name}
@@ -582,8 +584,10 @@ function PostCard({
             <Link
               className="post-author-name"
               to={`/nguoi-dung/${post.authorId}`}
+              style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}
             >
-              {post.name}
+              <span>{post.name}</span>
+              <VerifiedTick tier={post.authorVipTier} size={14} />
             </Link>
 
             {roleBadgeLabel && (

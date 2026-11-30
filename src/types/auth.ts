@@ -1,4 +1,5 @@
 export type UserRole = "renter" | "landlord" | "admin"
+export type VipTier = "free" | "verified" | "vip_pro"
 
 export interface AuthUser {
   id: string
@@ -8,6 +9,10 @@ export interface AuthUser {
   role: UserRole
   initials: string
   avatarUrl?: string
+  vipTier?: VipTier
+  isVerified?: boolean
+  vipTitle?: string
+  vipExpiresAt?: string
 }
 
 export interface LoginCredentials {

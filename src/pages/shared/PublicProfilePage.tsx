@@ -8,6 +8,8 @@ import { useFavorites } from "@/contexts/FavoritesContext"
 import { usePlatform, type PlatformUser, type ForumPost } from "@/contexts/PlatformContext"
 import { useToast } from "@/contexts/ToastContext"
 import { apiRequest, isApiMode } from "@/services/apiClient"
+import type { VipTier } from "@/types/auth"
+import { VerifiedTick, VipRoleBadge, vipAvatarFrameStyle } from "@/components/common/VipUserBadge"
 
 type ProfileLoadState = "loading" | "ready" | "unavailable" | "error"
 type PublicProfile = {
@@ -19,6 +21,9 @@ type PublicProfile = {
   avatarUrl?: string
   phone?: string
   createdAt?: string
+  vipTier?: VipTier
+  vipTitle?: string
+  vipExpiresAt?: string
 }
 
 function ProfilePostCard({
@@ -322,7 +327,10 @@ export default function PublicProfilePage() {
           <div className="nhatot-profile-row">
             {/* Avatar */}
             <div className="nhatot-avatar-column">
-              <div className="nhatot-avatar-box">
+              <div
+                className="nhatot-avatar-box"
+                style={vipAvatarFrameStyle((isOwner ? user?.vipTier : undefined) ?? profile.vipTier)}
+              >
                 {profile.avatarUrl && !avatarFailed ? (
                   <img
                     src={profile.avatarUrl}
@@ -345,12 +353,17 @@ export default function PublicProfilePage() {
 
             {/* Info */}
             <div className="nhatot-info-column">
-              <div className="nhatot-name-line">
-                <h1 className="nhatot-name-heading">{profile.name}</h1>
-                <span className="nhatot-badge-tag">
-                  {profile.role === "landlord" ? "Chủ trọ" : "Người thuê"}
-                  {isOwner && " (Bạn)"}
-                </span>
+              <div className="nhatot-name-line" style={{ flexWrap: "wrap", gap: "8px" }}>
+                <h1 className="nhatot-name-heading" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  <span>{profile.name}</span>
+                  <VerifiedTick tier={(isOwner ? user?.vipTier : undefined) ?? profile.vipTier} size={20} />
+                </h1>
+                <VipRoleBadge
+                  role={profile.role}
+                  vipTier={(isOwner ? user?.vipTier : undefined) ?? profile.vipTier}
+                  vipTitle={(isOwner ? user?.vipTitle : undefined) ?? profile.vipTitle}
+                />
+                {isOwner && <span className="nhatot-badge-tag">Bạn</span>}
               </div>
 
               <div className="nhatot-details-grid">

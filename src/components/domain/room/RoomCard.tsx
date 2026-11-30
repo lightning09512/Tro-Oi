@@ -5,6 +5,8 @@ import { rooms } from "@/mocks/content"
 import { useFavorites } from "@/contexts/FavoritesContext"
 import { useToast } from "@/contexts/ToastContext"
 import useAuth from "@/hooks/useAuth"
+import type { VipTier } from "@/types/auth"
+import { VerifiedTick, vipAvatarFrameStyle } from "@/components/common/VipUserBadge"
 
 export interface RoomCardProps {
   room: Omit<(typeof rooms)[number], "latitude" | "longitude" | "areaValue"> & {
@@ -13,6 +15,9 @@ export interface RoomCardProps {
     areaValue: number | null
     ownerAvatarUrl?: string
     ownerName?: string
+    ownerVipTier?: VipTier
+    isVip?: boolean
+    vipBadge?: string
   }
   onClick: () => void
 }
@@ -63,7 +68,9 @@ export function RoomCard({ room, onClick }: RoomCardProps) {
         />
         <span
           className={`photo-badge ${
-            isTransfer
+            room.isVip
+              ? "badge-hot"
+              : isTransfer
               ? "badge-transfer"
               : room.badge === "Mới đăng"
               ? "badge-new"
@@ -73,11 +80,12 @@ export function RoomCard({ room, onClick }: RoomCardProps) {
               ? "badge-hot"
               : "badge-default"
           }`}
+          style={room.isVip ? { background: "linear-gradient(135deg, #f59e0b, #ea580c)", color: "#fff", fontWeight: 700, boxShadow: "0 4px 12px rgba(234, 88, 12, 0.35)" } : undefined}
           aria-label={
-            isTransfer ? "Tin chuyển nhượng phòng" : `Trạng thái tin: ${room.badge}`
+            room.isVip ? `Tin ưu tiên: ${room.vipBadge || "VIP Đề xuất"}` : isTransfer ? "Tin chuyển nhượng phòng" : `Trạng thái tin: ${room.badge}`
           }
         >
-          {isTransfer ? "Chuyển nhượng" : room.badge}
+          {room.isVip ? `★ ${room.vipBadge || "VIP Đề xuất"}` : isTransfer ? "Chuyển nhượng" : room.badge}
         </span>
         {user?.role !== "admin" && (
           <button
@@ -135,18 +143,21 @@ export function RoomCard({ room, onClick }: RoomCardProps) {
           </span>
         </div>
         <div className="seller">
-          <img
-            className="mini-avatar seller-avatar-image"
-            src={room.ownerAvatarUrl || "/images/avatars/default-brand-avatar.png"}
-            alt=""
-            loading="lazy"
-            onError={(e) => {
-              e.currentTarget.onerror = null
-              e.currentTarget.src = "/images/avatars/default-brand-avatar.png"
-            }}
-          />
-          <span>
-            {sellerName}{" "}
+          <span style={{ display: "inline-flex", borderRadius: "9999px", ...(vipAvatarFrameStyle(room.ownerVipTier) ?? {}) }}>
+            <img
+              className="mini-avatar seller-avatar-image"
+              src={room.ownerAvatarUrl || "/images/avatars/default-brand-avatar.png"}
+              alt=""
+              loading="lazy"
+              onError={(e) => {
+                e.currentTarget.onerror = null
+                e.currentTarget.src = "/images/avatars/default-brand-avatar.png"
+              }}
+            />
+          </span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", flexWrap: "wrap" }}>
+            <span>{sellerName}</span>
+            <VerifiedTick tier={room.ownerVipTier} size={13} />
             {isTransfer && <span className="seller-transfer-tag">Người pass</span>}
           </span>
           <button
