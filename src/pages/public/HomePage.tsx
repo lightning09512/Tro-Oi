@@ -10,7 +10,6 @@ import {
 } from "@/components/common/legacy"
 import { useNavigate } from "react-router"
 import { usePlatform } from "@/contexts/PlatformContext"
-import LocationPicker from "@/components/common/LocationPicker"
 import useAuth from "@/hooks/useAuth"
 import { RoomCardSkeletonGrid } from "@/components/common/Skeletons"
 
@@ -36,6 +35,44 @@ const LOCATION_OPTIONS: HomeFilterOption[] = [
   { value: "Hải Châu", label: "Hải Châu (Đà Nẵng)" },
   { value: "", label: "Tất cả khu vực" },
 ]
+
+const normalizeLocation = (value: string) =>
+  value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLocaleLowerCase("vi")
+
+function getListingDistrictOptions(locations: string[]): HomeFilterOption[] {
+  const cityNames = ["TP. Hồ Chí Minh", "Hà Nội", "Đà Nẵng"]
+  const districts = new Map<string, HomeFilterOption>()
+
+  for (const address of locations) {
+    const parts = address.split(",").map((part) => part.trim()).filter(Boolean)
+    const cityIndex = parts.findIndex((part) => cityNames.some((city) => normalizeLocation(part).includes(normalizeLocation(city))))
+    if (cityIndex < 2) continue
+    const city = cityNames.find((name) => normalizeLocation(parts[cityIndex]).includes(normalizeLocation(name)))
+    if (!city) continue
+
+    let district = ""
+    for (let index = cityIndex - 1; index > 0; index--) {
+      const part = parts[index]
+      if (/^(?:phuong|p\.|xa|thi tran|ap)\b/i.test(normalizeLocation(part))) continue
+      district = part.replace(/^tp\.?\s*/i, "").trim()
+      break
+    }
+    if (!district || /^(?:phuong|p\.|xa|thi tran|ap|duong|d\.|hem)\b/i.test(normalizeLocation(district))) continue
+
+    const value = district
+    const key = normalizeLocation(value)
+    if (!districts.has(key)) {
+      const cityLabel = city === "TP. Hồ Chí Minh" ? "TP.HCM" : city
+      districts.set(key, { value, label: `${value} (${cityLabel})` })
+    }
+  }
+
+  const existing = new Set(LOCATION_OPTIONS.map((option) => normalizeLocation(option.value)))
+  return [...districts.entries()]
+    .filter(([key]) => !existing.has(key))
+    .map(([, option]) => option)
+    .sort((a, b) => a.label.localeCompare(b.label, "vi"))
+}
 
 function HomeFilterDropdown({
   label,
@@ -218,6 +255,10 @@ function Home() {
   const { listings, categories, posts, connectionState } = usePlatform()
   const roomTypes = categories.filter((item) => item.type === "Loại phòng" && item.status === "active" && item.name !== "Chuyển nhượng").map((item) => item.name)
   const availableRooms = listings.filter((room) => room.status === "active" && room.type !== "Chuyển nhượng")
+  const locationOptions = useMemo(
+    () => [...LOCATION_OPTIONS.filter((option) => option.value), ...getListingDistrictOptions(availableRooms.map((room) => room.location)), LOCATION_OPTIONS[LOCATION_OPTIONS.length - 1]],
+    [listings],
+  )
   const roomTypeCounts = availableRooms.reduce<Map<string, number>>((counts, room) => counts.set(room.type, (counts.get(room.type) ?? 0) + 1), new Map())
   const featuredRoom = availableRooms.find((room) => room.location.includes("Hồ Chí Minh")) ?? availableRooms[0]
   const latestPosts = [...posts].filter((post) => post.status === "active").sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 4)
@@ -412,7 +453,7 @@ function Home() {
                 value={location}
                 onChange={setLocation}
                 icon="pin"
-                options={LOCATION_OPTIONS}
+                options={locationOptions}
               />
             </div>
             <div className="home-filter-field">

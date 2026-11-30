@@ -1,6 +1,7 @@
 import { Router } from "express"
 import { z } from "zod"
 import { asListing, searchListings } from "./listings.js"
+import { correctDistrictTypos, withDistrictFilter } from "../services/searchNormalization.js"
 
 const router = Router()
 const AI_URL = process.env.AI_SERVICE_URL || "http://127.0.0.1:8000"
@@ -27,7 +28,7 @@ const DISTRICT_PATTERNS = [
   { key: "Quận 3", patterns: ["quận 3", "quan 3"] },
   { key: "Quận 6", patterns: ["quận 6", "quan 6", "hồng bàng"] },
   { key: "Quận 7", patterns: ["quận 7", "quan 7", "lê văn lương", "tân hưng"] },
-  { key: "Quận 8", patterns: ["quận 8", "quan 8", "bùi minh trực"] },
+  { key: "Quận 8", patterns: ["quận 8", "quan 8", "q 8", "q8", "bùi minh trực"], aliases: ["q 8", "q8"] },
   { key: "Quận 10", patterns: ["quận 10", "quan 10", "trần thiện chánh"] },
   { key: "Phú Nhuận", patterns: ["phú nhuận", "phu nhuan", "nguyễn văn trỗi"] },
   { key: "Cầu Giấy", patterns: ["cầu giấy", "cau giay", "nguyễn khánh toàn", "trần thái tông"] },
@@ -162,6 +163,8 @@ export const extractFilters = (parsed) => {
 }
 
 export const parseSearch = async (query) => {
+  query = correctDistrictTypos(query, DISTRICT_PATTERNS)
+  const localDistrict = localFallbackParse(query).filters.district
   try {
     const response = await fetch(`${AI_URL}/parse-search`, {
       method: "POST",
@@ -169,7 +172,7 @@ export const parseSearch = async (query) => {
       body: JSON.stringify({ query }),
       signal: AbortSignal.timeout(3000),
     })
-    if (response.ok) return await response.json()
+    if (response.ok) return withDistrictFilter(await response.json(), localDistrict)
   } catch (err) {
     // AI service not available, fallback to local rule-based parsing
   }
@@ -203,6 +206,7 @@ const rankIds = (ranked) => {
 }
 
 export async function executeAiSearch(query) {
+  query = correctDistrictTypos(query, DISTRICT_PATTERNS)
   const parsed = await parseSearch(query)
   const filters = extractFilters(parsed)
   let filtered = await searchListings(filters)

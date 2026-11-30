@@ -53,6 +53,29 @@ function parseLocation(value: string) {
   const ward = (cityAreas[city]?.[district] ?? []).find((item) => text.includes(normalize(item))) ?? ""
   return { city, district, ward }
 }
+function getDistrictsFromListings(addresses: string[]) {
+  const result: Record<string, Set<string>> = {}
+  for (const address of addresses) {
+    const parts = address.split(",").map((part) => part.trim()).filter(Boolean)
+    const cityIndex = parts.findIndex((part) => cities.some((city) => normalize(part).includes(normalize(city))))
+    const city = cityIndex >= 0
+      ? cities.find((item) => normalize(parts[cityIndex]).includes(normalize(item)))
+      : undefined
+    if (!city || cityIndex < 2) continue
+
+    let district = ""
+    for (let index = cityIndex - 1; index > 0; index--) {
+      const part = parts[index]
+      if (/^(?:phuong|p\.|xa|thi tran|ap)\b/i.test(normalize(part))) continue
+      district = part.replace(/^tp\.?\s*/i, "").trim()
+      break
+    }
+    if (!district || /^(?:phuong|p\.|xa|thi tran|ap|duong|d\.|hem)\b/i.test(normalize(district))) continue
+    result[city] ??= new Set()
+    result[city].add(district)
+  }
+  return result
+}
 function SelectField({ label, placeholder, value, options, disabled, onChange }: {
   label: string; placeholder: string; value: string; options: string[]; disabled?: boolean; onChange: (value: string) => void
 }) {
@@ -99,8 +122,8 @@ function SelectField({ label, placeholder, value, options, disabled, onChange }:
   </div>
 }
 
-type LocationPickerProps = { value: string; onChange: (value: string) => void; variant?: "hero" | "filter" }
-export default function LocationPicker({ value, onChange, variant = "hero" }: LocationPickerProps) {
+type LocationPickerProps = { value: string; onChange: (value: string) => void; variant?: "hero" | "filter"; listingLocations?: string[] }
+export default function LocationPicker({ value, onChange, variant = "hero", listingLocations = [] }: LocationPickerProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const dialogRef = useRef<HTMLElement>(null)
   const [open, setOpen] = useState(false)
@@ -109,6 +132,7 @@ export default function LocationPicker({ value, onChange, variant = "hero" }: Lo
   const [ward, setWard] = useState(() => parseLocation(value).ward)
   const [position, setPosition] = useState({ left: 16, top: 88, width: 380 })
   const titleId = useId()
+  const dataDistricts = getDistrictsFromListings(listingLocations)
   useDialogFocus(dialogRef, () => setOpen(false), open)
   useEffect(() => {
     if (!open) return
@@ -149,7 +173,7 @@ export default function LocationPicker({ value, onChange, variant = "hero" }: Lo
         <div className="location-picker-dropdown-header"><div><h2 id={titleId}>Chọn khu vực</h2><p>Thu hẹp nơi bạn muốn tìm phòng.</p></div><button className="location-picker-close-btn" type="button" aria-label="Đóng bộ lọc khu vực" onClick={() => setOpen(false)}><Icon name="close" size={18} /></button></div>
         <div className="location-custom-fields">
           <SelectField label="Tỉnh / thành phố" placeholder="Tất cả khu vực" value={city} options={cities} onChange={(next) => { setCity(next); setDistrict(""); setWard("") }} />
-          <SelectField label="Quận / huyện" placeholder="Tất cả quận, huyện" value={district} options={Object.keys(cityAreas[city] ?? {})} disabled={!city} onChange={(next) => { setDistrict(next); setWard("") }} />
+          <SelectField label="Quận / huyện" placeholder="Tất cả quận, huyện" value={district} options={[...new Set([...Object.keys(cityAreas[city] ?? {}), ...Array.from(dataDistricts[city] ?? [])])].sort((a, b) => a.localeCompare(b, "vi"))} disabled={!city} onChange={(next) => { setDistrict(next); setWard("") }} />
           <SelectField label="Phường / xã" placeholder="Tất cả phường, xã" value={ward} options={cityAreas[city]?.[district] ?? []} disabled={!district || !(cityAreas[city]?.[district]?.length)} onChange={setWard} />
         </div>
         <div className="location-picker-footer"><button className="location-btn-reset" type="button" onClick={() => { onChange(""); setOpen(false) }}>Xóa lọc</button><button className="location-btn-apply" type="button" onClick={apply}>Áp dụng</button></div>

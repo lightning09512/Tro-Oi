@@ -83,6 +83,7 @@ function Filters({
   onReset,
   roomTypes,
   amenities,
+  listingLocations,
   hideApplyButton = false,
   idPrefix = "desktop",
 }: {
@@ -92,6 +93,7 @@ function Filters({
   onReset: () => void
   roomTypes: string[]
   amenities: string[]
+  listingLocations: string[]
   hideApplyButton?: boolean
   idPrefix?: string
 }) {
@@ -118,7 +120,7 @@ function Filters({
       </div>
       <div className="filter-group">
         <span className="filter-label">Khu vực</span>
-        <LocationPicker variant="filter" value={filters.location} onChange={(location) => onChange({ location })} />
+        <LocationPicker variant="filter" value={filters.location} onChange={(location) => onChange({ location })} listingLocations={listingLocations} />
       </div>
       <div className="filter-group">
         <label>Khoảng giá (triệu đồng/tháng)</label>
@@ -205,6 +207,10 @@ export default function SearchPage() {
     .filter((item) => item.type === "Loại phòng" && item.status === "active" && item.name !== "Chuyển nhượng")
     .map((item) => item.name)
   const categoryAmenities = categories.filter((item) => item.type === "Tiện ích" && item.status === "active").map((item) => item.name)
+  const listingLocations = useMemo(
+    () => listings.filter((listing) => listing.status === "active").map((listing) => listing.location),
+    [listings],
+  )
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const queryString = searchParams.toString()
@@ -440,6 +446,7 @@ export default function SearchPage() {
                   onReset={resetFilters}
                   roomTypes={roomTypes}
                   amenities={amenities}
+                  listingLocations={listingLocations}
                   idPrefix="mobile"
                   hideApplyButton
                 />
@@ -464,6 +471,7 @@ export default function SearchPage() {
               onReset={resetFilters}
               roomTypes={roomTypes}
               amenities={amenities}
+              listingLocations={listingLocations}
             />
           </div>
           <section className="results" aria-busy={loadingRooms}>
