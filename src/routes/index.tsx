@@ -36,6 +36,7 @@ import MessagesPage from "@/pages/renter/MessagesPage"
 import MembersPage from "@/pages/community/MembersPage"
 import AdminDashboardPage from "@/pages/admin/AdminDashboardPage"
 import AdminResourcePage from "@/pages/admin/AdminResourcePage"
+import AdminMonetizationPage from "@/pages/admin/AdminMonetizationPage"
 import LoginPage from "@/pages/auth/LoginPage"
 import RegisterPage from "@/pages/auth/RegisterPage"
 import PasswordRecoveryPage from "@/pages/auth/PasswordRecoveryPage"
@@ -145,6 +146,10 @@ export const router = createBrowserRouter([
       {
         path: "bao-cao",
         element: guard(admin, <AdminResourcePage />),
+      },
+      {
+        path: "doanh-thu",
+        element: guard(admin, <AdminMonetizationPage />),
       },
       { path: "thong-ke", element: <Navigate to="/admin" replace /> },
     ],

@@ -36,6 +36,9 @@ router.get("/", requireAuth, async (req, res) => {
       u.role, 
       u.status, 
       u.avatar_url, 
+      u.vip_tier,
+      u.vip_title,
+      u.vip_expires_at,
       u.created_at,
       COUNT(DISTINCT l.id) AS listings_count,
       COUNT(DISTINCT p.id) AS posts_count
@@ -58,6 +61,9 @@ router.get("/", requireAuth, async (req, res) => {
       role: row.role,
       status: row.status,
       avatarUrl: row.avatar_url ?? undefined,
+      vipTier: row.vip_tier && row.vip_tier !== "free" && (!row.vip_expires_at || new Date(row.vip_expires_at) > new Date()) ? row.vip_tier : "free",
+      vipTitle: row.vip_title || undefined,
+      vipExpiresAt: row.vip_expires_at ?? undefined,
       initials: row.name.trim().split(/\s+/).slice(-2).map((part) => part[0]).join("").toUpperCase() || "TV",
       createdAt: row.created_at,
       listingsCount: Number(row.listings_count) || 0,
@@ -67,9 +73,10 @@ router.get("/", requireAuth, async (req, res) => {
 })
 
 router.get("/:id", async (req, res) => {
-  const { rows } = await pool.query("SELECT id, name, phone, role, status, avatar_url, created_at FROM users WHERE id=$1", [req.params.id])
+  const { rows } = await pool.query("SELECT id, name, phone, role, status, avatar_url, vip_tier, vip_title, vip_expires_at, created_at FROM users WHERE id=$1", [req.params.id])
   if (!rows[0]) return res.status(404).json({ error: "Không tìm thấy người dùng." })
   const row = rows[0]
+  const vipTier = row.vip_tier && row.vip_tier !== "free" && (!row.vip_expires_at || new Date(row.vip_expires_at) > new Date()) ? row.vip_tier : "free"
   res.json({
     item: {
       id: row.id,
@@ -78,6 +85,9 @@ router.get("/:id", async (req, res) => {
       role: row.role,
       status: row.status,
       avatarUrl: row.avatar_url ?? undefined,
+      vipTier,
+      vipTitle: vipTier !== "free" ? (row.vip_title || undefined) : undefined,
+      vipExpiresAt: vipTier !== "free" ? (row.vip_expires_at ?? undefined) : undefined,
       initials: row.name.trim().split(/\s+/).slice(-2).map((part) => part[0]).join("").toUpperCase() || "TV",
       createdAt: row.created_at,
     },

@@ -5,6 +5,7 @@ import { requireAuth, requireRole } from "../middleware/auth.js"
 
 const router = Router()
 export const forumSelect = `SELECT p.*,u.name AS author_name,u.avatar_url AS author_avatar_url,
+  u.vip_tier AS author_vip_tier,u.vip_expires_at AS author_vip_expires_at,
   COALESCE((SELECT json_agg(json_build_object(
     'id',c.id,'authorId',c.author_id,'author',cu.name,'initials',upper(left(cu.name,2)),'avatarUrl',cu.avatar_url,
     'text',c.content,'createdAt',c.created_at,'parentId',c.parent_id
@@ -19,6 +20,7 @@ export const asForumPost = (row) => ({
   name: row.author_name,
   initials: row.author_name.trim().split(/\s+/).slice(-2).map((part) => part[0]).join("").toUpperCase() || "TV",
   avatarUrl: row.author_avatar_url ?? undefined,
+  authorVipTier: row.author_vip_tier && row.author_vip_tier !== "free" && (!row.author_vip_expires_at || new Date(row.author_vip_expires_at) > new Date()) ? row.author_vip_tier : "free",
   time: new Date(row.created_at).toLocaleString("vi-VN"),
   content: row.content,
   image: row.image_url,

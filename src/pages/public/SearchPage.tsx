@@ -348,6 +348,8 @@ export default function SearchPage() {
         )
       })
       .sort((a, b) => {
+        const vipDiff = (b.vipPriority ?? 0) - (a.vipPriority ?? 0)
+        if (vipDiff !== 0) return vipDiff
         if (isNearSearch) {
           return (
             distanceInKm(latitude, longitude, a.latitude, a.longitude) -

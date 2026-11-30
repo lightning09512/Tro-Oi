@@ -12,6 +12,7 @@ import { useNavigate } from "react-router"
 import { usePlatform } from "@/contexts/PlatformContext"
 import useAuth from "@/hooks/useAuth"
 import { RoomCardSkeletonGrid } from "@/components/common/Skeletons"
+import { fetchActiveAds, trackAdClick, type PartnerAd } from "@/services/monetizationService"
 
 const forumFallbackImage = "/images/tromoi/p301-quang-trung/anh-01.webp"
 
@@ -254,7 +255,17 @@ function Home() {
   const { user } = useAuth()
   const { listings, categories, posts, connectionState } = usePlatform()
   const roomTypes = categories.filter((item) => item.type === "Loại phòng" && item.status === "active" && item.name !== "Chuyển nhượng").map((item) => item.name)
-  const availableRooms = listings.filter((room) => room.status === "active" && room.type !== "Chuyển nhượng")
+  const availableRooms = useMemo(
+    () =>
+      listings
+        .filter((room) => room.status === "active" && room.type !== "Chuyển nhượng")
+        .sort((a, b) => (b.vipPriority ?? 0) - (a.vipPriority ?? 0)),
+    [listings],
+  )
+  const [partnerAds, setPartnerAds] = useState<PartnerAd[]>([])
+  useEffect(() => {
+    void fetchActiveAds().then(setPartnerAds).catch(() => setPartnerAds([]))
+  }, [])
   const locationOptions = useMemo(
     () => [...LOCATION_OPTIONS.filter((option) => option.value), ...getListingDistrictOptions(availableRooms.map((room) => room.location)), LOCATION_OPTIONS[LOCATION_OPTIONS.length - 1]],
     [listings],
@@ -604,6 +615,55 @@ function Home() {
 
               {/* Tin đăng từ Đối Tác Trọ Ơi Banner Bar */}
               <PartnerBanner onOpenModal={() => setPartnerModalOpen(true)} />
+              {partnerAds.length > 0 && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "14px", marginBottom: "18px" }}>
+                  {partnerAds.map((ad) => (
+                    <a
+                      key={ad.id}
+                      href={ad.targetUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        void trackAdClick(ad.id).catch(() => undefined)
+                        window.open(ad.targetUrl, "_blank", "noopener,noreferrer")
+                      }}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "12px",
+                        padding: "12px 14px",
+                        borderRadius: "14px",
+                        border: "1px solid #e2ece6",
+                        background: "#ffffff",
+                        textDecoration: "none",
+                        color: "inherit",
+                        boxShadow: "0 4px 14px rgba(15, 23, 42, 0.04)",
+                      }}
+                    >
+                      <img
+                        src={ad.imageUrl || "/images/ads/ad-cellphones.png"}
+                        alt={ad.sponsorName}
+                        style={{ width: "68px", height: "54px", objectFit: "cover", borderRadius: "10px", flexShrink: 0 }}
+                      />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "2px" }}>
+                          <span style={{ fontSize: "10px", fontWeight: 700, textTransform: "uppercase", padding: "2px 6px", borderRadius: "999px", background: "#fef3c7", color: "#92400e" }}>
+                            Quảng cáo
+                          </span>
+                          <span style={{ fontSize: "12px", color: "#64748b", fontWeight: 600 }}>{ad.sponsorName}</span>
+                        </div>
+                        <div style={{ fontSize: "14px", fontWeight: 700, color: "#1e293b", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                          {ad.title}
+                        </div>
+                        <div style={{ fontSize: "12px", color: "#64748b", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                          {ad.description}
+                        </div>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              )}
               {connectionState === "loading" && !availableRooms.length ? <RoomCardSkeletonGrid count={8}/> : availableRooms.length ? <div className="room-grid">{availableRooms.slice(0, 8).map((room) => <RoomCard key={room.id} room={room} onClick={() => navigate(`/phong/${room.id}`)}/>)}</div> : <div className="public-empty-state"><Icon name="building" size={28}/><h3>{connectionState === "error" ? "Chưa tải được danh sách phòng" : "Chưa có phòng đang hiển thị"}</h3><p>{connectionState === "error" ? "Kiểm tra kết nối và thử tải lại trang để xem các tin mới nhất." : "Bạn có thể quay lại sau hoặc tham gia diễn đàn để chia sẻ nhu cầu tìm phòng."}</p><Button variant="outline" onClick={() => connectionState === "error" ? window.location.reload() : navigate("/dien-dan")}>{connectionState === "error" ? "Tải lại trang" : "Vào diễn đàn"}</Button></div>}
             </div>
           </section>

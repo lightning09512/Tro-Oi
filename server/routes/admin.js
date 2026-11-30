@@ -92,7 +92,7 @@ router.get("/listings", async (req, res) => {
   if (input.q) { values.push(`%${input.q}%`); filters.push(`(l.title ILIKE $${values.length} OR l.location ILIKE $${values.length})`) }
   if (input.status) { values.push(input.status); filters.push(`l.status=$${values.length}`) }
   const where = filters.length ? `WHERE ${filters.join(" AND ")}` : ""
-  const { rows } = await pool.query(`SELECT l.*,u.name AS owner_name,u.phone AS owner_phone,u.avatar_url AS owner_avatar_url,round(l.price_vnd::numeric/1000000,1)::float AS price_value,l.area_m2::float AS area_value,to_char(l.price_vnd,'FM999G999G999G990')||'đ' AS price_label FROM listings l LEFT JOIN users u ON u.id=l.owner_id ${where} ORDER BY l.created_at DESC`, values)
+  const { rows } = await pool.query(`SELECT l.*,u.name AS owner_name,u.phone AS owner_phone,u.avatar_url AS owner_avatar_url,vp.badge_label AS vip_badge,round(l.price_vnd::numeric/1000000,1)::float AS price_value,l.area_m2::float AS area_value,to_char(l.price_vnd,'FM999G999G999G990')||'đ' AS price_label FROM listings l LEFT JOIN users u ON u.id=l.owner_id LEFT JOIN vip_packages vp ON vp.id=l.vip_package_id ${where} ORDER BY l.created_at DESC`, values)
   res.json({ items: rows.map((row) => ({
     id: row.id,
     title: row.title,
@@ -119,7 +119,10 @@ router.get("/listings", async (req, res) => {
     status: row.status,
     views: row.views,
     contacts: row.contacts,
-    createdAt: row.created_at
+    createdAt: row.created_at,
+    isVip: Boolean(row.is_vip && (!row.vip_expires_at || new Date(row.vip_expires_at) > new Date())),
+    vipBadge: row.vip_badge ?? undefined,
+    vipExpiresAt: row.vip_expires_at ?? undefined,
   })) })
 })
 

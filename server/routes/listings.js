@@ -7,21 +7,27 @@ import { inferCoordinates } from "../services/geoService.js"
 
 const router = Router()
 const listingSelect = `SELECT l.*, u.name AS owner_name, u.phone AS owner_phone,
-  u.avatar_url AS owner_avatar_url,
+  u.avatar_url AS owner_avatar_url, u.vip_tier AS owner_vip_tier, u.vip_expires_at AS owner_vip_expires_at,
+  vp.badge_label AS vip_badge,
   CASE WHEN l.price_vnd >= 1000000 THEN round((l.price_vnd::numeric/1000000),1)::float ELSE (l.price_vnd::float/1000000) END AS price_value,
   to_char(l.price_vnd, 'FM999G999G999G990') || 'đ' AS price_label,
   l.area_m2::float AS area_value,
   COALESCE((SELECT json_agg(r) FROM (SELECT id, author_id, stars, text, created_at FROM reviews WHERE listing_id=l.id ORDER BY created_at DESC) r), '[]'::json) AS reviews
-  FROM listings l LEFT JOIN users u ON u.id=l.owner_id`
-export const asListing = (row, includePhone = false) => ({
-  id: row.id, title: row.title, price: row.price_label, priceValue: row.price_value, area: row.area_value === null ? "Chưa cập nhật" : `${row.area_value} m²`, areaValue: row.area_value,
-  location: row.location, type: row.room_type, amenities: row.amenities, image: row.image_url, gallery: row.gallery,
-  badge: row.status === "active" ? "Đang hiển thị" : row.status, mapX: 50, mapY: 50, latitude: row.latitude ?? undefined, longitude: row.longitude ?? undefined,
-  ownerId: row.owner_id ?? "", ownerName: row.owner_name ?? "Chủ phòng",
-  ownerAvatarUrl: row.owner_avatar_url ?? undefined,
-  isReferenceListing: Boolean(row.source_url), ...(includePhone && !row.source_url ? { phone: row.owner_phone } : {}), deposit: row.deposit_text, description: row.description,
-  status: row.status, currentTenantId: row.current_tenant_id ?? null, views: row.views, contacts: row.contacts, createdAt: row.created_at,
-})
+  FROM listings l LEFT JOIN users u ON u.id=l.owner_id LEFT JOIN vip_packages vp ON vp.id=l.vip_package_id`
+export const asListing = (row, includePhone = false) => {
+  const activeVip = Boolean(row.is_vip && (!row.vip_expires_at || new Date(row.vip_expires_at) > new Date()))
+  return {
+    id: row.id, title: row.title, price: row.price_label, priceValue: row.price_value, area: row.area_value === null ? "Chưa cập nhật" : `${row.area_value} m²`, areaValue: row.area_value,
+    location: row.location, type: row.room_type, amenities: row.amenities, image: row.image_url, gallery: row.gallery,
+    badge: row.status === "active" ? "Đang hiển thị" : row.status, mapX: 50, mapY: 50, latitude: row.latitude ?? undefined, longitude: row.longitude ?? undefined,
+    ownerId: row.owner_id ?? "", ownerName: row.owner_name ?? "Chủ phòng",
+    ownerAvatarUrl: row.owner_avatar_url ?? undefined,
+    ownerVipTier: row.owner_vip_tier && row.owner_vip_tier !== "free" && (!row.owner_vip_expires_at || new Date(row.owner_vip_expires_at) > new Date()) ? row.owner_vip_tier : "free",
+    isReferenceListing: Boolean(row.source_url), ...(includePhone && !row.source_url ? { phone: row.owner_phone } : {}), deposit: row.deposit_text, description: row.description,
+    status: row.status, currentTenantId: row.current_tenant_id ?? null, views: row.views, contacts: row.contacts, createdAt: row.created_at,
+    isVip: activeVip, vipPriority: activeVip ? (row.vip_priority ?? 0) : 0, vipBadge: activeVip ? (row.vip_badge || "VIP Đề xuất") : undefined, vipExpiresAt: row.vip_expires_at ?? undefined,
+  }
+}
 const listingFields = {
   title: z.string().trim().min(8).max(180), location: z.string().trim().min(2).max(300),
   priceValue: z.coerce.number().positive().max(500), areaValue: z.coerce.number().positive().max(10000),
@@ -149,7 +155,8 @@ export const searchListings = async (input) => {
     nearbyLngIndex = values.length - 1
     nearbyLatIndex = values.length
   }
-  const order = query.sort === "price_asc" ? "l.price_vnd ASC" : query.sort === "price_desc" ? "l.price_vnd DESC" : query.sort === "area_desc" ? "l.area_m2 DESC NULLS LAST" : query.sort === "nearby" && nearbyLngIndex ? `ST_Distance(l.geom,ST_SetSRID(ST_MakePoint($${nearbyLngIndex},$${nearbyLatIndex}),4326)::geography) ASC NULLS LAST` : "l.created_at DESC"
+  const vipOrder = "(CASE WHEN l.is_vip AND (l.vip_expires_at IS NULL OR l.vip_expires_at > now()) THEN l.vip_priority ELSE 0 END) DESC"
+  const order = query.sort === "price_asc" ? `${vipOrder}, l.price_vnd ASC` : query.sort === "price_desc" ? `${vipOrder}, l.price_vnd DESC` : query.sort === "area_desc" ? `${vipOrder}, l.area_m2 DESC NULLS LAST` : query.sort === "nearby" && nearbyLngIndex ? `${vipOrder}, ST_Distance(l.geom,ST_SetSRID(ST_MakePoint($${nearbyLngIndex},$${nearbyLatIndex}),4326)::geography) ASC NULLS LAST` : `${vipOrder}, l.created_at DESC`
   const offset = (query.page - 1) * query.limit
   values.push(query.limit, offset)
   const result = await pool.query(`${listingSelect} WHERE ${filters.join(" AND ")} ORDER BY ${order}, l.created_at DESC LIMIT $${values.length - 1} OFFSET $${values.length}`, values)

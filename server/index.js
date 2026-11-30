@@ -27,6 +27,7 @@ import reviewRoutes from "./routes/reviews.js"
 import friendRoutes from "./routes/friends.js"
 import aiSearchRouter from "./routes/ai-search.js"
 import aiChatRouter from "./routes/ai-chat.js";
+import monetizationRouter from "./routes/monetization.js"
 import { requireAuth } from "./middleware/auth.js"
 import { flushNotificationOutbox } from "./services/notificationService.js"
 
@@ -100,6 +101,7 @@ app.use("/api/reviews", requirePostgres, reviewRoutes)
 app.use("/api/friends", requirePostgres, friendRoutes)
 app.use("/api/ai", requirePostgres, aiSearchRouter)
 app.use("/api/ai", aiChatRouter);
+app.use("/api/monetization", requirePostgres, monetizationRouter)
 const distPath = path.resolve(serverDirectory, '../dist')
 if (process.env.NODE_ENV === 'production' && fs.existsSync(distPath)) {
   app.use(express.static(distPath))

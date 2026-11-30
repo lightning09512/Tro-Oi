@@ -7,6 +7,16 @@ import { authService } from "@/services/authService"
 import { useFavorites } from "@/contexts/FavoritesContext"
 import { usePlatform } from "@/contexts/PlatformContext"
 import { apiRequest, isApiMode } from "@/services/apiClient"
+import { VerifiedTick, VipAvatarFrame, VipRoleBadge } from "@/components/common/VipUserBadge"
+import {
+  createAccountVipOrder,
+  fetchVipPackages,
+  formatVnd,
+  simulatePayTransaction,
+  type PlatformBankInfo,
+  type RevenueTransaction,
+  type VipPackage,
+} from "@/services/monetizationService"
 
 type ExpandableSection = "name" | "phone" | "password"
 
@@ -195,9 +205,24 @@ export default function AccountPage({
 }: {
   passwordMode?: boolean
 }) {
-  const { user, updateUser } = useAuth()
+  const { user, updateUser, refreshUser } = useAuth()
   const { favoriteIds } = useFavorites()
-  const { listings } = usePlatform()
+  const { listings, refreshListings } = usePlatform()
+  const [accountPackages, setAccountPackages] = useState<VipPackage[]>([])
+  const [platformBank, setPlatformBank] = useState<PlatformBankInfo | null>(null)
+  const [canSimulatePay, setCanSimulatePay] = useState(false)
+  const [accountVipTx, setAccountVipTx] = useState<RevenueTransaction | null>(null)
+  const [accountVipBusy, setAccountVipBusy] = useState(false)
+  const [accountVipFeedback, setAccountVipFeedback] = useState("")
+  useEffect(() => {
+    void fetchVipPackages()
+      .then((res) => {
+        setAccountPackages(res.accountPackages || [])
+        setPlatformBank(res.platformBank)
+        setCanSimulatePay(res.canSimulatePayment)
+      })
+      .catch(() => undefined)
+  }, [])
   const { pathname } = useLocation()
   const isAdmin = user?.role === "admin" || pathname.startsWith("/admin")
   const profilePath = isAdmin ? "/admin/ho-so" : "/tai-khoan/ho-so"
@@ -960,20 +985,28 @@ export default function AccountPage({
               }
             }}
           >
-            <span className="avatar xlarge account-avatar-display">
-              <img className="user-avatar-image" src={avatarUrl || "/images/avatars/default-brand-avatar.png"} alt="" />
-            </span>
+            <VipAvatarFrame vipTier={user?.vipTier}>
+              <span className="avatar xlarge account-avatar-display">
+                <img className="user-avatar-image" src={avatarUrl || "/images/avatars/default-brand-avatar.png"} alt="" />
+              </span>
+            </VipAvatarFrame>
             <span className="account-avatar-camera-badge" aria-hidden="true">
               <Icon name="camera" size={14} />
             </span>
           </div>
-          <h2>{user?.name}</h2>
+          <h2 style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", flexWrap: "wrap" }}>
+            <span>{user?.name}</span>
+            <VerifiedTick tier={user?.vipTier} size={18} />
+          </h2>
           <p>{user?.email}</p>
           <div className="account-summary-badge-wrap">
-            <span className="role-badge">
-              {user?.role === "landlord" ? "Chủ trọ" : "Người thuê"}
-            </span>
+            {user && <VipRoleBadge role={user.role} vipTier={user.vipTier} vipTitle={user.vipTitle} />}
           </div>
+          {user?.vipTier && user.vipTier !== "free" && user.vipExpiresAt && (
+            <small style={{ display: "block", marginTop: "6px", color: "#0369a1", fontWeight: 600 }}>
+              Hiệu lực đến {new Date(user.vipExpiresAt).toLocaleDateString("vi-VN")}
+            </small>
+          )}
 
           <button
             type="button"
@@ -1205,6 +1238,95 @@ export default function AccountPage({
               </div>
             </form>
 
+            {!passwordMode && !isAdmin && accountPackages.length > 0 && (
+              <section
+                id="account-vip-section"
+                style={{
+                  marginTop: "24px",
+                  padding: "18px",
+                  borderRadius: "16px",
+                  border: "1px solid #dbeafe",
+                  background: "linear-gradient(135deg, #f8fafc 0%, #eff6ff 55%, #fefce8 100%)",
+                }}
+              >
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
+                  <div>
+                    <h3 style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "17px", color: "#0f172a" }}>
+                      <span>Nâng cấp Tài khoản VIP &amp; Tick xanh</span>
+                      <VerifiedTick tier={user?.vipTier && user.vipTier !== "free" ? user.vipTier : "verified"} size={17} />
+                    </h3>
+                    <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#475569" }}>
+                      Sở hữu Tick xanh giống Facebook, viền avatar nổi bật, role nâng cấp và nhiều quyền lợi ưu tiên trên toàn hệ thống.
+                    </p>
+                  </div>
+                  {user && <VipRoleBadge role={user.role} vipTier={user.vipTier} vipTitle={user.vipTitle} />}
+                </div>
+
+                {accountVipFeedback && (
+                  <p className="form-message success" role="status" style={{ marginBottom: "12px" }}>
+                    {accountVipFeedback}
+                  </p>
+                )}
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "12px" }}>
+                  {accountPackages.map((pkg) => {
+                    const isPro = pkg.tierCode === "vip_pro"
+                    const isCurrent = user?.vipTier === pkg.tierCode
+                    return (
+                      <div
+                        key={pkg.id}
+                        style={{
+                          padding: "14px",
+                          borderRadius: "14px",
+                          background: "#ffffff",
+                          border: isPro ? "2px solid #f59e0b" : "1.5px solid #60a5fa",
+                          display: "flex",
+                          flexDirection: "column",
+                          justifyContent: "space-between",
+                          gap: "12px",
+                          boxShadow: isPro ? "0 8px 20px rgba(245, 158, 11, 0.14)" : "0 6px 16px rgba(37, 99, 235, 0.08)",
+                        }}
+                      >
+                        <div>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                            <strong style={{ fontSize: "15px", color: "#0f172a" }}>{pkg.name}</strong>
+                            <VerifiedTick tier={isPro ? "vip_pro" : "verified"} size={15} />
+                          </div>
+                          <div style={{ fontSize: "20px", fontWeight: 800, color: isPro ? "#c2410c" : "#1d4ed8", margin: "6px 0" }}>
+                            {formatVnd(pkg.priceVnd)} <small style={{ fontSize: "12px", fontWeight: 500, color: "#64748b" }}>/ {pkg.durationDays} ngày</small>
+                          </div>
+                          <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: "12.5px", color: "#334155", display: "grid", gap: "4px" }}>
+                            {(pkg.perks ?? []).map((perk) => (
+                              <li key={perk}>{perk}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        <Button
+                          type="button"
+                          disabled={accountVipBusy}
+                          onClick={async () => {
+                            setAccountVipBusy(true)
+                            setAccountVipFeedback("")
+                            try {
+                              const res = await createAccountVipOrder(pkg.id)
+                              setPlatformBank(res.platformBank)
+                              setAccountVipTx(res.item)
+                            } catch (err) {
+                              setAccountVipFeedback(err instanceof Error ? err.message : "Không thể tạo đơn nâng cấp.")
+                            } finally {
+                              setAccountVipBusy(false)
+                            }
+                          }}
+                        >
+                          {isCurrent ? "Gia hạn gói này" : "Nâng cấp ngay (VietQR)"}
+                        </Button>
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+            )}
+
             {!passwordMode && shortcuts.length > 0 && (
               <section className="account-shortcuts">
                 <div className="account-shortcuts-head">
@@ -1231,6 +1353,61 @@ export default function AccountPage({
       </div>
 
       {avatarModalNode}
+
+      {accountVipTx && (
+        <div className="dialog-backdrop">
+          <section className="action-dialog" role="dialog" aria-modal="true" aria-labelledby="account-vip-qr-title" style={{ maxWidth: "480px" }}>
+            <button
+              className="dialog-close"
+              disabled={accountVipBusy}
+              onClick={() => setAccountVipTx(null)}
+              aria-label="Đóng"
+            >
+              <Icon name="close" />
+            </button>
+            <h2 id="account-vip-qr-title">Thanh toán nâng cấp Tài khoản VIP</h2>
+            <div style={{ display: "grid", gap: "12px", textAlign: "center", marginTop: "8px" }}>
+              <p style={{ margin: 0, fontSize: "14px", color: "#475569" }}>{accountVipTx.note}</p>
+              {accountVipTx.qrUrl && (
+                <img
+                  src={accountVipTx.qrUrl}
+                  alt={`VietQR ${accountVipTx.paymentRef}`}
+                  style={{ width: "230px", margin: "0 auto", borderRadius: "12px", border: "1px solid #e2e8f0" }}
+                />
+              )}
+              <div style={{ background: "#f8fafc", padding: "10px 12px", borderRadius: "10px", fontSize: "13px", textAlign: "left" }}>
+                <div><b>Số tiền:</b> {formatVnd(accountVipTx.feeAmountVnd)}</div>
+                <div><b>Nội dung CK:</b> <code>{accountVipTx.paymentRef}</code></div>
+                {platformBank && <div><b>Tài khoản nhận:</b> {platformBank.bank} · {platformBank.accountNumber} ({platformBank.accountName})</div>}
+                <div><b>Trạng thái:</b> {accountVipTx.status === "paid" ? "Đã kích hoạt" : "Chờ Admin xác nhận"}</div>
+              </div>
+              <div className="dialog-actions" style={{ justifyContent: "center" }}>
+                <Button type="button" variant="outline" onClick={() => setAccountVipTx(null)}>Đóng</Button>
+                {canSimulatePay && accountVipTx.status === "pending" && (
+                  <Button
+                    type="button"
+                    disabled={accountVipBusy}
+                    onClick={async () => {
+                      setAccountVipBusy(true)
+                      try {
+                        const res = await simulatePayTransaction(accountVipTx.id)
+                        setAccountVipTx(res.item)
+                        await refreshUser()
+                        await refreshListings()
+                        setAccountVipFeedback("Chúc mừng! Tài khoản của bạn đã được kích hoạt Tick xanh & quyền lợi VIP.")
+                      } finally {
+                        setAccountVipBusy(false)
+                      }
+                    }}
+                  >
+                    {accountVipBusy ? "Đang kích hoạt…" : "Xác nhận thanh toán mẫu (Dev)"}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   )
 }
