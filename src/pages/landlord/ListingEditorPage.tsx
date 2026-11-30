@@ -5,6 +5,41 @@ import useAuth from "@/hooks/useAuth"
 import { usePlatform, type RentalListing } from "@/contexts/PlatformContext"
 import { useToast } from "@/contexts/ToastContext"
 import { apiRequest, isApiMode } from "@/services/apiClient"
+import AmenityPicker from "@/components/common/AmenityPicker"
+import { mergeProjectAmenities } from "@/constants/amenities"
+
+function parseVndDigits(value: string): number {
+  const digits = value.replace(/\D/g, "")
+  if (!digits) return 0
+  const parsed = Number(digits)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function formatVndInput(value: string, maxVnd = 500_000_000): string {
+  const digits = value.replace(/\D/g, "")
+  if (!digits) return ""
+  const parsed = Math.min(Number(digits), maxVnd)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed.toLocaleString("vi-VN") : ""
+}
+
+function formatDepositInput(value: string): string {
+  if (!value) return ""
+  // Only auto-format with thousand separators when user is entering a pure number
+  if (/^[\d.]+$/.test(value)) {
+    return formatVndInput(value, 5_000_000_000)
+  }
+  return value
+}
+
+function formatDepositForSubmit(value: string): string {
+  const trimmed = value.trim()
+  if (!trimmed) return "Thỏa thuận"
+  if (/^[\d.]+$/.test(trimmed)) {
+    const amount = parseVndDigits(trimmed)
+    return amount > 0 ? `${amount.toLocaleString("vi-VN")}đ` : "Thỏa thuận"
+  }
+  return trimmed
+}
 
 export default function ListingEditorPage() {
   const { id } = useParams()
@@ -15,9 +50,10 @@ export default function ListingEditorPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isDragging, setIsDragging] = useState(false)
   const roomTypes = categories.filter((item) => item.type === "Loại phòng" && item.status === "active").map((item) => item.name)
-  const amenities = categories.filter((item) => item.type === "Tiện ích" && item.status === "active").map((item) => item.name)
   const existing = listings.find((item) => item.id === id && item.ownerId === user?.id)
   const [form, setForm] = useState({ title: "", location: "", price: "", area: "", type: "Phòng trọ", deposit: "", phone: user?.phone ?? "", description: "", image: "", gallery: [] as string[], amenities: [] as string[], latitude: "", longitude: "" })
+  const categoryAmenities = categories.filter((item) => item.type === "Tiện ích" && item.status === "active").map((item) => item.name)
+  const amenities = mergeProjectAmenities(categoryAmenities, form.amenities)
   const [error, setError] = useState("")
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -29,9 +65,12 @@ export default function ListingEditorPage() {
   useEffect(() => {
     if (!existing) return
     const gallery = [...new Set([existing.image, ...(existing.gallery ?? [])].filter((photo) => photo && !photo.startsWith("/images/rooms/")))].slice(0, 6)
+    const rawPriceDigits = existing.price && !/triệu/i.test(existing.price) ? parseVndDigits(existing.price) : 0
+    const existingPriceVnd = rawPriceDigits >= 10_000 ? rawPriceDigits : Math.round(existing.priceValue * 1_000_000)
     setForm({
       title: existing.title, location: existing.location,
-      price: String(existing.priceValue), area: String(existing.areaValue),
+      price: existingPriceVnd > 0 ? existingPriceVnd.toLocaleString("vi-VN") : "",
+      area: String(existing.areaValue),
       type: existing.type, deposit: existing.deposit, phone: existing.phone ?? user?.phone ?? "",
       description: existing.description, image: gallery[0] ?? "", gallery,
       amenities: existing.amenities,
@@ -41,7 +80,6 @@ export default function ListingEditorPage() {
   }, [existing, user?.phone])
 
   const update = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }))
-  const toggleAmenity = (value: string) => setForm((current) => ({ ...current, amenities: current.amenities.includes(value) ? current.amenities.filter((item) => item !== value) : [...current.amenities, value] }))
 
   const uploadImages = async (fileList?: FileList | null) => {
     if (uploadingRef.current || savingRef.current) return
@@ -114,7 +152,8 @@ export default function ListingEditorPage() {
     event.preventDefault()
     if (savingRef.current || saved) return
     setError("")
-    if (!form.title.trim() || !form.location.trim() || Number(form.price) <= 0 || Number(form.area) <= 0 || !form.description.trim()) {
+    const priceVnd = parseVndDigits(form.price)
+    if (!form.title.trim() || !form.location.trim() || priceVnd <= 0 || Number(form.area) <= 0 || !form.description.trim()) {
       setError("Vui lòng nhập tiêu đề, khu vực, giá, diện tích và mô tả hợp lệ.")
       return
     }
@@ -122,8 +161,8 @@ export default function ListingEditorPage() {
       setError("Nhập cả vĩ độ và kinh độ hợp lệ, hoặc để trống cả hai.")
       return
     }
-    if (!Number.isFinite(Number(form.price)) || Number(form.price) > 500 || !Number.isFinite(Number(form.area)) || Number(form.area) > 10000) {
-      setError("Giá thuê phải lớn hơn 0 và tối đa 500 triệu đồng; diện tích tối đa 10.000 m².")
+    if (priceVnd < 100_000 || priceVnd > 500_000_000 || !Number.isFinite(Number(form.area)) || Number(form.area) > 10000) {
+      setError("Giá thuê phải từ 100.000đ đến 500.000.000đ/tháng; diện tích tối đa 10.000 m².")
       return
     }
     if (!/^\+?[0-9\s().-]{9,20}$/.test(form.phone.trim())) {
@@ -143,8 +182,8 @@ export default function ListingEditorPage() {
       id: existing?.id ?? `room-${Date.now()}`,
       title: form.title.trim(),
       location: form.location.trim(),
-      price: `${Math.round(Number(form.price) * 1_000_000).toLocaleString("vi-VN")}đ`,
-      priceValue: Number(form.price),
+      price: `${priceVnd.toLocaleString("vi-VN")}đ`,
+      priceValue: priceVnd / 1_000_000,
       area: `${Number(form.area)} m²`,
       areaValue: Number(form.area),
       type: form.type,
@@ -159,7 +198,7 @@ export default function ListingEditorPage() {
       ownerId: user?.id ?? "",
       ownerName: user?.name ?? "",
       phone: form.phone,
-      deposit: form.deposit || "Thỏa thuận",
+      deposit: formatDepositForSubmit(form.deposit),
       description: form.description.trim(),
       status: "pending",
       currentTenantId: existing?.currentTenantId ?? null,
@@ -209,8 +248,55 @@ export default function ListingEditorPage() {
           <section className="editor-card">
             <div className="editor-section-title"><div><h2>Chi phí & Diện tích</h2><p>Giá thuê hàng tháng, số tiền đặt cọc và diện tích sử dụng thực tế.</p></div></div>
             <div className="editor-fields-two">
-              <label className="form-field"><span>Giá thuê (triệu đồng/tháng) <b>*</b></span><input required type="number" min="0.01" max="500" step="0.01" value={form.price} onChange={(event) => update("price", event.target.value)} placeholder="Ví dụ: 3.5"/><small>{Number(form.price) > 0 ? `${Math.round(Number(form.price) * 1_000_000).toLocaleString("vi-VN")}đ / tháng` : "Nhập 3.5 tương ứng 3.500.000đ / tháng."}</small></label>
-              <label className="form-field"><span>Tiền cọc</span><input value={form.deposit} onChange={(event) => update("deposit", event.target.value)} placeholder="Ví dụ: 1 tháng tiền thuê (hoặc Thỏa thuận)" autoComplete="off"/></label>
+              <label className="form-field">
+                <span>Giá thuê (VNĐ/tháng) <b>*</b></span>
+                <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+                  <input
+                    required
+                    type="text"
+                    inputMode="numeric"
+                    value={form.price}
+                    onChange={(event) => update("price", formatVndInput(event.target.value))}
+                    placeholder="Ví dụ: 3.500.000"
+                    autoComplete="off"
+                    style={{ paddingRight: "78px", fontVariantNumeric: "tabular-nums" }}
+                  />
+                  <span style={{ position: "absolute", right: "14px", fontSize: "13px", fontWeight: 600, color: "#657168", pointerEvents: "none" }}>
+                    đ / tháng
+                  </span>
+                </div>
+                <small>
+                  {parseVndDigits(form.price) > 0
+                    ? `${parseVndDigits(form.price).toLocaleString("vi-VN")}đ / tháng`
+                    : "Nhập số tiền thực tế (ví dụ: nhập 3500000 thành 3.500.000đ)."}
+                </small>
+              </label>
+              <label className="form-field">
+                <span>Tiền cọc</span>
+                <input
+                  value={form.deposit}
+                  onChange={(event) => update("deposit", formatDepositInput(event.target.value))}
+                  onFocus={() => {
+                    if (/^[\d.]+đ$/i.test(form.deposit.trim())) {
+                      update("deposit", formatVndInput(form.deposit, 5_000_000_000))
+                    }
+                  }}
+                  onBlur={() => {
+                    if (/^[\d.]+$/.test(form.deposit.trim())) {
+                      const amount = parseVndDigits(form.deposit)
+                      if (amount > 0) update("deposit", `${amount.toLocaleString("vi-VN")}đ`)
+                    }
+                  }}
+                  placeholder="Ví dụ: 3.500.000đ (hoặc Thỏa thuận)"
+                  autoComplete="off"
+                  style={{ fontVariantNumeric: "tabular-nums" }}
+                />
+                <small>
+                  {/^[\d.]+$/.test(form.deposit.trim()) && parseVndDigits(form.deposit) > 0
+                    ? `${parseVndDigits(form.deposit).toLocaleString("vi-VN")}đ`
+                    : "Có thể nhập số tiền (VD: 5000000 thành 5.000.000đ) hoặc ghi “Thỏa thuận”."}
+                </small>
+              </label>
               <label className="form-field"><span>Diện tích (m²) <b>*</b></span><input required type="number" min="1" max="10000" step="0.1" value={form.area} onChange={(event) => update("area", event.target.value)} placeholder="Ví dụ: 25"/></label>
             </div>
           </section>
@@ -337,9 +423,16 @@ export default function ListingEditorPage() {
               )}
             </div>
 
-            <fieldset className="amenity-picker" style={{ marginTop: "28px" }}>
+            <fieldset className="amenity-picker" style={{ marginTop: "28px", display: "block" }}>
               <legend>Tiện ích có sẵn</legend>
-              {amenities.map((item) => <label key={item}><input type="checkbox" checked={form.amenities.includes(item)} onChange={() => toggleAmenity(item)}/>{item}</label>)}
+              <AmenityPicker
+                options={amenities}
+                selected={form.amenities}
+                onChange={(nextAmenities) => setForm((current) => ({ ...current, amenities: nextAmenities }))}
+                title="Bảng chọn tiện ích phòng trọ"
+                buttonLabel="Mở bảng chọn tiện ích"
+                emptyText="Chưa chọn tiện ích nào. Nhấn nút trên để chọn từ danh sách tiện ích trong hệ thống."
+              />
             </fieldset>
           </section>
 

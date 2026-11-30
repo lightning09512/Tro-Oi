@@ -78,8 +78,10 @@ export default function MessagesPage() {
 
   const scheduleDialogRef = useRef<HTMLElement>(null)
   const contactDialogRef = useRef<HTMLElement>(null)
+  const qrDialogRef = useRef<HTMLElement>(null)
   useDialogFocus(scheduleDialogRef, () => setScheduleModalOpen(false), scheduleModalOpen)
   useDialogFocus(contactDialogRef, () => setSelectContact(false), selectContact)
+  useDialogFocus(qrDialogRef, () => setQrModalOpen(false), qrModalOpen)
 
   // Zalo-Style Attachments & Interactive Features
   const imageInputRef = useRef<HTMLInputElement>(null)
@@ -111,6 +113,27 @@ export default function MessagesPage() {
   const [qrAccountNo, setQrAccountNo] = useState<string>("0395990338")
   const [qrAccountName, setQrAccountName] = useState<string>("PHAM MINH KHANH")
   const [qrNote, setQrNote] = useState<string>("TroOi Coc Phong")
+  const [qrPreviewParams, setQrPreviewParams] = useState({
+    amount: 500000,
+    bank: "MB",
+    accountNo: "0395990338",
+    accountName: "PHAM MINH KHANH",
+    note: "TroOi Coc Phong",
+  })
+
+  useEffect(() => {
+    if (!qrModalOpen) return
+    const timer = window.setTimeout(() => {
+      setQrPreviewParams({
+        amount: qrAmount,
+        bank: qrBank,
+        accountNo: qrAccountNo.trim(),
+        accountName: qrAccountName.trim(),
+        note: qrNote.trim() || "TroOi Coc Phong",
+      })
+    }, 280)
+    return () => window.clearTimeout(timer)
+  }, [qrModalOpen, qrAmount, qrBank, qrAccountNo, qrAccountName, qrNote])
 
   // Close 3-dots menu when clicking outside
   useEffect(() => {
@@ -523,9 +546,19 @@ export default function MessagesPage() {
 
   const sendVietQrDeposit = async () => {
     if (!selected || !user || sending) return
+    const cleanAccountNo = qrAccountNo.trim()
+    const cleanAccountName = qrAccountName.trim()
+    if (!Number.isFinite(qrAmount) || qrAmount < 1000) {
+      toast("Vui lòng nhập số tiền đặt cọc hợp lệ (tối thiểu 1.000 VNĐ).", "error")
+      return
+    }
+    if (!cleanAccountNo || !cleanAccountName) {
+      toast("Vui lòng nhập đầy đủ số tài khoản và tên người thụ hưởng.", "error")
+      return
+    }
     const noteEncoded = encodeURIComponent(qrNote.trim() || "TroOi Coc Phong")
-    const qrUrl = `https://img.vietqr.io/image/${qrBank}-${qrAccountNo}-compact2.png?amount=${qrAmount}&addInfo=${noteEncoded}&accountName=${encodeURIComponent(qrAccountName)}`
-    const text = `Em gửi mã VietQR đặt cọc giữ chỗ phòng ${(qrAmount).toLocaleString("vi-VN")}đ qua ${qrBank} (${qrAccountNo} - ${qrAccountName}) nha anh/chị ơi!`
+    const qrUrl = `https://img.vietqr.io/image/${qrBank}-${cleanAccountNo}-compact2.png?amount=${qrAmount}&addInfo=${noteEncoded}&accountName=${encodeURIComponent(cleanAccountName)}`
+    const text = `Em gửi mã VietQR đặt cọc giữ chỗ phòng ${qrAmount.toLocaleString("vi-VN")}đ qua ${qrBank} (${cleanAccountNo} - ${cleanAccountName}) nha anh/chị ơi!`
     setSending(true)
     try {
       await sendMessage(selected.id, user.id, text, {
@@ -1670,87 +1703,244 @@ export default function MessagesPage() {
 
         {/* VietQR Deposit Modal */}
         {qrModalOpen && (
-          <div className="dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setQrModalOpen(false) }}>
-            <div className="action-dialog zalo-qr-dialog" role="dialog" aria-modal="true" style={{ maxWidth: "480px", borderRadius: "16px", overflow: "hidden", padding: 0 }}>
-              <div className="zalo-qr-header" style={{ padding: "16px 20px", background: "linear-gradient(135deg, #1c472c, #2f7a4b)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <h3 style={{ margin: 0, fontSize: "16.5px", fontWeight: 700, color: "#fff" }}>Tạo mã VietQR đặt cọc giữ phòng</h3>
-                <button type="button" className="zalo-action-btn" style={{ color: "#fff" }} onClick={() => setQrModalOpen(false)}>
+          <div className="dialog-backdrop" role="presentation" style={{ padding: "16px" }} onMouseDown={(e) => { if (e.target === e.currentTarget) setQrModalOpen(false) }}>
+            <section
+              ref={qrDialogRef}
+              className="action-dialog zalo-qr-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="vietqr-modal-title"
+              style={{
+                width: "min(660px, 100%)",
+                maxWidth: "660px",
+                maxHeight: "calc(100dvh - 32px)",
+                display: "flex",
+                flexDirection: "column",
+                borderRadius: "16px",
+                overflow: "hidden",
+                padding: 0,
+              }}
+            >
+              <div
+                className="zalo-qr-header"
+                style={{
+                  flexShrink: 0,
+                  padding: "14px 20px",
+                  background: "linear-gradient(135deg, #1c472c, #2f7a4b)",
+                  color: "#fff",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <h3 id="vietqr-modal-title" style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#fff" }}>
+                  Tạo mã VietQR đặt cọc giữ phòng
+                </h3>
+                <button
+                  type="button"
+                  className="zalo-action-btn"
+                  style={{ color: "#fff" }}
+                  aria-label="Đóng"
+                  onClick={() => setQrModalOpen(false)}
+                >
                   <Icon name="close" size={18} />
                 </button>
               </div>
-              <div className="zalo-qr-body" style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
-                <div className="zalo-qr-image-wrap" style={{ display: "flex", justifyContent: "center", background: "#f8fafc", padding: "14px", borderRadius: "12px", border: "1px dashed #cbd5e1" }}>
-                  <img
-                    src={`https://img.vietqr.io/image/${qrBank}-${qrAccountNo}-compact2.png?amount=${qrAmount}&addInfo=${encodeURIComponent(qrNote)}&accountName=${encodeURIComponent(qrAccountName)}`}
-                    alt="Mã VietQR"
-                    style={{ maxWidth: "230px", height: "auto", borderRadius: "8px", boxShadow: "0 4px 12px rgba(0,0,0,0.08)" }}
-                  />
+
+              <div
+                className="zalo-qr-body grid grid-cols-1 sm:grid-cols-[215px_1fr] gap-4 items-start"
+                style={{
+                  flex: "1 1 auto",
+                  minHeight: 0,
+                  overflowY: "auto",
+                  padding: "16px 20px",
+                }}
+              >
+                <div
+                  className="zalo-qr-image-wrap"
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: "#f8fafc",
+                    padding: "12px",
+                    borderRadius: "12px",
+                    border: "1px dashed #cbd5e1",
+                  }}
+                >
+                  {qrPreviewParams.accountNo ? (
+                    <img
+                      src={`https://img.vietqr.io/image/${qrPreviewParams.bank}-${encodeURIComponent(qrPreviewParams.accountNo)}-compact2.png?${qrPreviewParams.amount >= 1000 ? `amount=${qrPreviewParams.amount}&` : ""}addInfo=${encodeURIComponent(qrPreviewParams.note)}&accountName=${encodeURIComponent(qrPreviewParams.accountName)}`}
+                      alt="Mã VietQR"
+                      style={{
+                        width: "100%",
+                        maxWidth: "185px",
+                        maxHeight: "235px",
+                        objectFit: "contain",
+                        height: "auto",
+                        borderRadius: "8px",
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+                      }}
+                    />
+                  ) : (
+                    <div style={{ padding: "36px 12px", textAlign: "center", fontSize: "12.5px", color: "#64748b" }}>
+                      Nhập số tài khoản để xem trước mã VietQR
+                    </div>
+                  )}
                 </div>
-                <div>
-                  <label style={{ display: "block", fontSize: "13px", fontWeight: 600, marginBottom: "6px", color: "#334155" }}>Số tiền đặt cọc nhanh:</label>
-                  <div className="zalo-qr-quick-amounts" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    {[200000, 500000, 1000000, 2000000].map((amt) => (
-                      <button
-                        key={amt}
-                        type="button"
-                        className={`zalo-amount-chip ${qrAmount === amt ? "active" : ""}`}
+
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px", minWidth: 0 }}>
+                  <div>
+                    <label htmlFor="vietqr-amount-input" style={{ display: "block", fontSize: "13px", fontWeight: 600, marginBottom: "6px", color: "#334155" }}>
+                      Số tiền đặt cọc (VNĐ):
+                    </label>
+                    <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+                      <input
+                        id="vietqr-amount-input"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="Nhập số tiền (VD: 1.500.000)"
                         style={{
-                          padding: "6px 12px",
-                          borderRadius: "6px",
-                          fontSize: "12.5px",
+                          width: "100%",
+                          padding: "9px 52px 9px 12px",
+                          borderRadius: "8px",
+                          border: qrAmount > 0 && qrAmount < 1000 ? "1px solid #dc2626" : "1px solid #cbd5e1",
+                          fontSize: "14px",
                           fontWeight: 600,
-                          background: qrAmount === amt ? "#2f7a4b" : "#f1f5f9",
-                          color: qrAmount === amt ? "#fff" : "#334155",
-                          border: qrAmount === amt ? "1px solid #245f3b" : "1px solid #cbd5e1",
-                          cursor: "pointer",
+                          color: "#1e293b",
                         }}
-                        onClick={() => setQrAmount(amt)}
+                        value={qrAmount > 0 ? qrAmount.toLocaleString("vi-VN") : ""}
+                        onChange={(e) => {
+                          const rawDigits = e.target.value.replace(/\D/g, "")
+                          if (!rawDigits) {
+                            setQrAmount(0)
+                            return
+                          }
+                          const parsed = Math.min(Number(rawDigits), 500_000_000)
+                          setQrAmount(Number.isFinite(parsed) ? parsed : 0)
+                        }}
+                      />
+                      <span
+                        style={{
+                          position: "absolute",
+                          right: "12px",
+                          fontSize: "12px",
+                          fontWeight: 600,
+                          color: "#64748b",
+                          pointerEvents: "none",
+                        }}
                       >
-                        {(amt / 1000).toLocaleString("vi-VN")}k VNĐ
-                      </button>
-                    ))}
+                        VNĐ
+                      </span>
+                    </div>
+                    {qrAmount < 1000 && (
+                      <small style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626" }}>
+                        Nhập số tiền tối thiểu 1.000 VNĐ
+                      </small>
+                    )}
                   </div>
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+
                   <div>
-                    <label style={{ display: "block", fontSize: "12px", color: "#64748b", marginBottom: "4px" }}>Ngân hàng:</label>
-                    <select
-                      style={{ width: "100%", padding: "8px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "13.5px" }}
-                      value={qrBank}
-                      onChange={(e) => setQrBank(e.target.value)}
-                    >
-                      <option value="MB">MB Bank (Quân Đội)</option>
-                      <option value="VCB">Vietcombank</option>
-                      <option value="TCB">Techcombank</option>
-                      <option value="ACB">ACB</option>
-                      <option value="VPB">VPBank</option>
-                    </select>
+                    <span style={{ display: "block", fontSize: "12px", color: "#64748b", marginBottom: "6px" }}>
+                      Chọn nhanh:
+                    </span>
+                    <div className="zalo-qr-quick-amounts" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "6px" }}>
+                      {[200000, 500000, 1000000, 2000000].map((amt) => (
+                        <button
+                          key={amt}
+                          type="button"
+                          className={`zalo-amount-chip ${qrAmount === amt ? "active" : ""}`}
+                          style={{
+                            padding: "6px 8px",
+                            borderRadius: "6px",
+                            fontSize: "12px",
+                            fontWeight: 600,
+                            background: qrAmount === amt ? "#2f7a4b" : "#f1f5f9",
+                            color: qrAmount === amt ? "#fff" : "#334155",
+                            border: qrAmount === amt ? "1px solid #245f3b" : "1px solid #cbd5e1",
+                            cursor: "pointer",
+                            whiteSpace: "nowrap",
+                          }}
+                          onClick={() => {
+                            setQrAmount(amt)
+                            setQrPreviewParams((prev) => ({ ...prev, amount: amt }))
+                          }}
+                        >
+                          {amt >= 1000000 ? `${amt / 1000000}tr` : `${amt / 1000}k`}
+                        </button>
+                      ))}
+                    </div>
                   </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                    <div>
+                      <label htmlFor="vietqr-bank-select" style={{ display: "block", fontSize: "12px", color: "#64748b", marginBottom: "4px" }}>
+                        Ngân hàng:
+                      </label>
+                      <select
+                        id="vietqr-bank-select"
+                        style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px" }}
+                        value={qrBank}
+                        onChange={(e) => setQrBank(e.target.value)}
+                      >
+                        <option value="MB">MB Bank (Quân Đội)</option>
+                        <option value="VCB">Vietcombank</option>
+                        <option value="TCB">Techcombank</option>
+                        <option value="ACB">ACB</option>
+                        <option value="VPB">VPBank</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="vietqr-account-input" style={{ display: "block", fontSize: "12px", color: "#64748b", marginBottom: "4px" }}>
+                        Số tài khoản:
+                      </label>
+                      <input
+                        id="vietqr-account-input"
+                        style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px" }}
+                        value={qrAccountNo}
+                        onChange={(e) => setQrAccountNo(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
                   <div>
-                    <label style={{ display: "block", fontSize: "12px", color: "#64748b", marginBottom: "4px" }}>Số tài khoản:</label>
+                    <label htmlFor="vietqr-name-input" style={{ display: "block", fontSize: "12px", color: "#64748b", marginBottom: "4px" }}>
+                      Tên người thụ hưởng:
+                    </label>
                     <input
-                      style={{ width: "100%", padding: "8px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "13.5px" }}
-                      value={qrAccountNo}
-                      onChange={(e) => setQrAccountNo(e.target.value)}
+                      id="vietqr-name-input"
+                      style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px" }}
+                      value={qrAccountName}
+                      onChange={(e) => setQrAccountName(e.target.value)}
                     />
                   </div>
                 </div>
-                <div>
-                  <label style={{ display: "block", fontSize: "12px", color: "#64748b", marginBottom: "4px" }}>Tên người thụ hưởng:</label>
-                  <input
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "13.5px" }}
-                    value={qrAccountName}
-                    onChange={(e) => setQrAccountName(e.target.value)}
-                  />
-                </div>
-                <div className="dialog-actions-row" style={{ marginTop: "10px" }}>
-                  <button type="button" className="btn-cancel" onClick={() => setQrModalOpen(false)}>Hủy</button>
-                  <button type="button" className="btn-confirm-schedule" onClick={sendVietQrDeposit} disabled={sending}>
-                    {sending ? "Đang gửi..." : "Gửi mã VietQR vào chat"}
-                  </button>
-                </div>
               </div>
-            </div>
+
+              <div
+                className="dialog-actions-row"
+                style={{
+                  flexShrink: 0,
+                  marginTop: 0,
+                  padding: "12px 20px",
+                  borderTop: "1px solid #e2e8f0",
+                  background: "#fff",
+                }}
+              >
+                <button type="button" className="btn-cancel" onClick={() => setQrModalOpen(false)}>
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  className="btn-confirm-schedule"
+                  onClick={sendVietQrDeposit}
+                  disabled={sending || qrAmount < 1000 || !qrAccountNo.trim() || !qrAccountName.trim()}
+                >
+                  {sending ? "Đang gửi..." : "Gửi mã VietQR vào chat"}
+                </button>
+              </div>
+            </section>
           </div>
         )}
 

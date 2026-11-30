@@ -12,6 +12,7 @@ import { mockUsers } from "@/mocks/users"
 import type { AuthUser } from "@/types/auth"
 import useAuth from "@/hooks/useAuth"
 import { apiRequest, isApiMode } from "@/services/apiClient"
+import { ALL_PROJECT_AMENITIES } from "@/constants/amenities"
 
 export type ListingStatus = "pending" | "active" | "hidden" | "rented" | "rejected"
 export type ContentStatus = "pending" | "active" | "hidden" | "rejected"
@@ -369,17 +370,7 @@ const loadMessages = () => storage("messages", initialMessages).map((conversatio
 const initialCategories: CategoryRecord[] = [
   ...["Thủ Đức", "Gò Vấp", "Bình Thạnh", "Tân Phú"].map((name, i) => ({ id: `district-${i}`, type: "Khu vực" as const, name, status: "active" as const })),
   ...["Phòng trọ", "Căn hộ mini", "Căn hộ", "Ở ghép", "Ký túc xá", "Nhà nguyên căn"].map((name, i) => ({ id: `room-type-${i}`, type: "Loại phòng" as const, name, status: "active" as const })),
-  ...[
-    "Giường nệm",
-    "Máy lạnh",
-    "Wi-Fi tốc độ cao",
-    "Máy giặt",
-    "Giờ giấc tự do",
-    "Camera an ninh",
-    "Bãi đỗ xe",
-    "Ban công",
-    "Cho nuôi thú cưng",
-  ].map((name, i) => ({ id: `amenity-${i}`, type: "Tiện ích" as const, name, status: "active" as const })),
+  ...ALL_PROJECT_AMENITIES.map((name, i) => ({ id: `amenity-${i}`, type: "Tiện ích" as const, name, status: "active" as const })),
 ]
 
 const loadCategories = (): CategoryRecord[] => {
