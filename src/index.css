@@ -6792,6 +6792,32 @@ select:focus-visible, textarea:focus-visible {
   height: 230px;
 }
 
+.room-gmaps-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 12px;
+  padding: 8px 14px;
+  border: 1px solid #cfe3d5;
+  border-radius: 8px;
+  background: #f3faf5;
+  color: #2f6e46;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.room-gmaps-link:hover {
+  background: #e4f3e9;
+  border-color: #9fcbad;
+}
+
+.room-gmaps-link:focus-visible {
+  outline: 2px solid #43845b;
+  outline-offset: 2px;
+}
+
 .room-location-unavailable {
   display: flex;
   align-items: flex-start;
