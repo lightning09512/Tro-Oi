@@ -272,6 +272,14 @@ export default function RoomDetailPage() {
     )
   }, [room])
 
+  const googleMapsUrl = useMemo(() => {
+    if (!room) return ""
+    const query = mapInfo?.isExact
+      ? `${mapInfo.center[0]},${mapInfo.center[1]}`
+      : room.location
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+  }, [room, mapInfo])
+
   const similarListings = useMemo(() => {
     if (!room) return []
 
@@ -836,6 +844,15 @@ export default function RoomDetailPage() {
                 <Icon name="pin" size={14} />
                 {room.location}
               </p>
+              <a
+                className="room-gmaps-link"
+                href={googleMapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Icon name="map" size={15} />
+                Xem vị trí trên Google Maps
+              </a>
               <div className="room-detail-map-wrap">
                 {mapInfo ? (
                   <Suspense
