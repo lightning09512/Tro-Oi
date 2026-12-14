@@ -10,6 +10,7 @@
     "dev:all": "concurrently -k \"pnpm dev:api\" \"pnpm dev\" \"pnpm dev:ai\"",
     "start:api": "node server/index.js",
     "build": "vite build",
+    "test": "node --test tests/*.test.mjs",
     "preview": "vite preview",
     "format": "oxfmt",
     "db:migrate": "node server/migrate.js",
