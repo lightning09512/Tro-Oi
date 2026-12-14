@@ -222,7 +222,7 @@ export default function MyListingsPage() {
                         setActiveTx(null)
                       }}
                     >
-                      ★ {item.isVip ? "Gia hạn VIP" : "Nâng cấp VIP"}
+                      ★ {item.isVip ? "Gia hạn đề xuất" : "Đề xuất quảng cáo"}
                     </button>
                   )}
                   <select
@@ -277,7 +277,7 @@ export default function MyListingsPage() {
               <Icon name="close" />
             </button>
             <h2 id="vip-modal-title">
-              {activeTx?.txType === "booking_commission" ? "Thanh toán phí chiết khấu nền tảng" : "Nâng cấp tin VIP lên Đề xuất"}
+              {activeTx?.txType === "booking_commission" ? "Thanh toán phí chiết khấu nền tảng" : "Đề xuất quảng cáo tin đăng"}
             </h2>
             {vipTargetListing && !activeTx && (
               <>

@@ -21,7 +21,7 @@ VALUES
     'active',
     'account',
     'verified',
-    '["Tick xanh xác thực giống Facebook cạnh tên hiển thị", "Viền avatar xanh dương nổi bật trên toàn hệ thống", "Role nâng cấp: Chủ trọ Xác thực / Thành viên Xác thực", "Tăng độ tin cậy khi giao dịch và bình luận"]'::jsonb
+    '["Huy hiệu xác thực Trọ Ơi cạnh tên hiển thị", "Viền avatar xanh dương nổi bật trên toàn hệ thống", "Danh hiệu nâng cấp: Chủ trọ Xác thực / Thành viên Xác thực", "Tăng độ tin cậy khi giao dịch và bình luận"]'::jsonb
   ),
   (
     'acc-vip-pro-30d',

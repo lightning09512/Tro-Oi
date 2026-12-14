@@ -1256,7 +1256,7 @@ export default function AccountPage({
                       <VerifiedTick tier={user?.vipTier && user.vipTier !== "free" ? user.vipTier : "verified"} size={17} />
                     </h3>
                     <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#475569" }}>
-                      Sở hữu Tick xanh giống Facebook, viền avatar nổi bật, role nâng cấp và nhiều quyền lợi ưu tiên trên toàn hệ thống.
+                      Sở hữu huy hiệu xác thực Trọ Ơi, viền avatar nổi bật, danh hiệu nâng cấp và nhiều quyền lợi ưu tiên trên toàn hệ thống.
                     </p>
                   </div>
                   {user && <VipRoleBadge role={user.role} vipTier={user.vipTier} vipTitle={user.vipTitle} />}
