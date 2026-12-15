@@ -48,36 +48,45 @@ const DISTRICT_PATTERNS = [
   { key: "TP. Hồ Chí Minh", patterns: ["hồ chí minh", "hcm", "tphcm", "sài gòn", "tp.hcm"] }
 ]
 
+// So khớp cả cụm từ: "quận 1" không được khớp với "quận 10", "ac" không khớp với "các".
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+const phraseRegExp = (phrases) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${phrases.map(escapeRegExp).join("|")})(?![\\p{L}\\p{N}])`, "iu")
+export const containsPhrase = (text, phrase) => phraseRegExp([phrase]).test(text)
+
 const AMENITY_RULES = [
-  { name: "Hồ bơi", pattern: /(?:hồ bơi|bể bơi|bơi)/i },
-  { name: "Sân xe", pattern: /(?:sân xe|bãi xe|bãi để xe|chỗ để xe|khu để xe|chỗ đỗ ô tô|chỗ để ô tô|giữ xe)/i },
-  { name: "Máy nước nóng", pattern: /(?:máy nước nóng|nước nóng|nóng lạnh|bình nóng lạnh)/i },
-  { name: "Máy lạnh", pattern: /(?:máy lạnh|điều hòa|máy điều hòa|ac)/i },
-  { name: "Máy giặt", pattern: /(?:máy giặt|máy sấy)/i },
-  { name: "Tủ lạnh", pattern: /(?:tủ lạnh)/i },
-  { name: "Nội thất đầy đủ", pattern: /(?:nội thất|full đồ|đầy đủ đồ|full nội thất)/i },
-  { name: "Gác lửng", pattern: /(?:gác|gác lửng|gác xép|gác suốt)/i },
-  { name: "Ban công", pattern: /(?:ban công)/i },
-  { name: "Cửa sổ", pattern: /(?:cửa sổ|thoáng đãng)/i },
-  { name: "Thang máy", pattern: /(?:thang máy)/i },
-  { name: "Khóa vân tay", pattern: /(?:khóa vân tay|khóa từ|vân tay)/i },
-  { name: "WC riêng", pattern: /(?:wc riêng|vệ sinh riêng|khép kín|toilet riêng|nhà vệ sinh riêng)/i },
-  { name: "Khu bếp riêng", pattern: /(?:bếp|nấu ăn|kệ bếp|bếp riêng)/i },
-  { name: "Wi-Fi", pattern: /(?:wifi|wi-fi|internet|mạng)/i },
-  { name: "Camera an ninh", pattern: /(?:camera|bảo vệ|an ninh)/i },
-  { name: "Giờ giấc tự do", pattern: /(?:tự do|không chung chủ|giờ giấc tự do)/i },
-  { name: "Sân phơi", pattern: /(?:sân phơi|phơi đồ|khu phơi đồ)/i },
-  { name: "Phòng gym", pattern: /(?:gym|phòng gym|tập gym)/i }
-]
+  { name: "Hồ bơi", phrases: ["hồ bơi", "bể bơi", "ho boi", "be boi"] },
+  { name: "Sân xe", phrases: ["sân xe", "bãi xe", "bãi để xe", "chỗ để xe", "khu để xe", "chỗ đỗ ô tô", "chỗ để ô tô", "giữ xe"] },
+  { name: "Máy nước nóng", phrases: ["máy nước nóng", "nước nóng", "nóng lạnh", "bình nóng lạnh"] },
+  { name: "Máy lạnh", phrases: ["máy lạnh", "điều hòa", "điều hoà", "máy điều hòa", "may lanh", "dieu hoa"] },
+  { name: "Máy giặt", phrases: ["máy giặt", "máy sấy", "may giat"] },
+  { name: "Tủ lạnh", phrases: ["tủ lạnh", "tu lanh"] },
+  { name: "Nội thất đầy đủ", phrases: ["nội thất", "full đồ", "đầy đủ đồ", "full nội thất"] },
+  { name: "Gác lửng", phrases: ["gác", "gác lửng", "gác xép", "gác suốt"] },
+  { name: "Ban công", phrases: ["ban công", "ban cong"] },
+  { name: "Cửa sổ", phrases: ["cửa sổ", "thoáng đãng"] },
+  { name: "Thang máy", phrases: ["thang máy", "thang may"] },
+  { name: "Khóa vân tay", phrases: ["khóa vân tay", "khoá vân tay", "khóa từ", "vân tay"] },
+  { name: "WC riêng", phrases: ["wc riêng", "vệ sinh riêng", "khép kín", "toilet riêng", "nhà vệ sinh riêng"] },
+  { name: "Khu bếp riêng", phrases: ["bếp", "nấu ăn", "kệ bếp", "bếp riêng"] },
+  { name: "Wi-Fi", phrases: ["wifi", "wi-fi", "wi fi", "internet", "mạng"] },
+  { name: "Camera an ninh", phrases: ["camera", "bảo vệ", "an ninh"] },
+  { name: "Giờ giấc tự do", phrases: ["giờ giấc tự do", "giờ tự do", "không chung chủ"] },
+  { name: "Sân phơi", phrases: ["sân phơi", "phơi đồ", "khu phơi đồ"] },
+  { name: "Phòng gym", phrases: ["gym", "phòng gym", "tập gym"] },
+].map((rule) => ({ ...rule, pattern: phraseRegExp(rule.phrases) }))
 
 export const localFallbackParse = (query) => {
   const text = query.toLowerCase()
 
+  // Chọn cụm dài nhất khớp trọn vẹn để "quận 10" không bị nhận thành "quận 1".
   let district = undefined
+  let matchedLength = 0
   for (const item of DISTRICT_PATTERNS) {
-    if (item.patterns.some((p) => text.includes(p))) {
-      district = item.key
-      break
+    for (const pattern of item.patterns) {
+      if (pattern.length > matchedLength && containsPhrase(text, pattern)) {
+        district = item.key
+        matchedLength = pattern.length
+      }
     }
   }
 
@@ -140,11 +149,12 @@ export const extractFilters = (parsed) => {
     refrigerator: "Tủ lạnh",
     elevator: "Thang máy",
     private_wc: "WC riêng",
+    wifi: "Wi-Fi",
   }
   const amenities = firstValue(source, "amenities", "required_amenities", "requiredAmenities")
   const district = firstValue(source, "district", "location")
   const normalizedAmenities = Array.isArray(amenities)
-    ? amenities.map((value) => amenityNames[value] ?? value).filter((value) => typeof value === "string")
+    ? [...new Set(amenities.map((value) => amenityNames[value] ?? value).filter((value) => typeof value === "string"))]
     : []
   const filters = {
     q: typeof firstValue(source, "q", "keyword", "search") === "string" ? firstValue(source, "q", "keyword", "search") : undefined,
@@ -162,9 +172,23 @@ export const extractFilters = (parsed) => {
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined))
 }
 
+const mergeLocalFilters = (parsed, localFilters) => {
+  if (!parsed || typeof parsed !== "object") return parsed
+  const target = parsed.filters && typeof parsed.filters === "object" ? parsed.filters : parsed
+  const amenities = Array.isArray(target.amenities) ? [...target.amenities] : []
+  for (const name of localFilters.amenities ?? []) {
+    if (!amenities.includes(name)) amenities.push(name)
+  }
+  const merged = { ...target, amenities }
+  if (merged.max_price == null && merged.maxPrice == null && localFilters.max_price) merged.max_price = localFilters.max_price
+  if (merged.min_price == null && merged.minPrice == null && localFilters.min_price) merged.min_price = localFilters.min_price
+  return parsed.filters && typeof parsed.filters === "object" ? { ...parsed, filters: merged } : merged
+}
+
 export const parseSearch = async (query) => {
   query = correctDistrictTypos(query, DISTRICT_PATTERNS)
-  const localDistrict = localFallbackParse(query).filters.district
+  const local = localFallbackParse(query)
+  const localDistrict = local.filters.district
   try {
     const response = await fetch(`${AI_URL}/parse-search`, {
       method: "POST",
@@ -172,7 +196,7 @@ export const parseSearch = async (query) => {
       body: JSON.stringify({ query }),
       signal: AbortSignal.timeout(3000),
     })
-    if (response.ok) return withDistrictFilter(await response.json(), localDistrict)
+    if (response.ok) return mergeLocalFilters(withDistrictFilter(await response.json(), localDistrict), local.filters)
   } catch (err) {
     // AI service not available, fallback to local rule-based parsing
   }
@@ -235,6 +259,28 @@ export async function executeAiSearch(query) {
       if (fallbackResult.rows.length > 0) {
         filtered = fallbackResult
         fallbackNote = `Không tìm thấy phòng ở mức giá dưới ${filters.maxPrice} triệu, nhưng có phòng ở mức giá gần kề:`
+      }
+    }
+
+    // Fallback 3: nới giá 25% vẫn chưa có phòng -> gợi ý các phòng rẻ nhất thỏa các điều kiện còn lại
+    if (filtered.rows.length === 0 && filters.maxPrice) {
+      const { maxPrice, ...withoutPrice } = filters
+      const fallbackResult = await searchListings({ ...withoutPrice, sort: "price_asc", limit: 6 })
+      if (fallbackResult.rows.length > 0) {
+        filtered = fallbackResult
+        const cheapest = Math.min(...fallbackResult.rows.map((row) => Number(row.price_vnd))) / 1_000_000
+        fallbackNote = `Hiện chưa có phòng dưới ${maxPrice} triệu (kể cả khi nới thêm 25%). Đây là các phòng có giá thấp nhất đáp ứng các yêu cầu còn lại, từ khoảng ${cheapest.toLocaleString("vi-VN")} triệu:`
+      }
+    }
+
+    // Fallback 4: không phòng nào có đủ tiện ích -> giữ khu vực, bỏ điều kiện tiện ích và giá, ưu tiên phòng rẻ
+    if (filtered.rows.length === 0 && filters.amenities) {
+      const { amenities, maxPrice, minPrice, ...rest } = filters
+      const fallbackResult = await searchListings({ ...rest, sort: "price_asc", limit: 6 })
+      if (fallbackResult.rows.length > 0) {
+        filtered = fallbackResult
+        const where = filters.location ? ` ở khu vực ${filters.location}` : ""
+        fallbackNote = `Hiện chưa có phòng${where} có đủ tiện ích ${amenities.split(",").join(", ")}${maxPrice ? ` trong mức giá dưới ${maxPrice} triệu` : ""}. Dưới đây là các phòng${where} gần nhất với yêu cầu, sắp xếp theo giá thấp nhất:`
       }
     }
   }

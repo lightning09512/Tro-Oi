@@ -6,6 +6,7 @@ import PDFDocument from "pdfkit"
 import { pool } from "../config/db.js"
 import { requireAuth, requireRole } from "../middleware/auth.js"
 import { asForumPost, forumSelect } from "./forum.js"
+import { phoneSchema } from "./auth.js"
 import { queueNotification, flushNotificationOutbox } from "../services/notificationService.js"
 
 const router = Router()
@@ -19,14 +20,14 @@ router.get("/users", async (req, res) => {
 })
 
 router.post("/users", async (req, res) => {
-  const input = z.object({ name: z.string().trim().min(2).max(120), email: z.email().transform((value) => value.toLowerCase()), phone: z.string().trim().min(9).max(20), role: z.enum(["renter", "landlord", "admin"]), password: z.string().min(8).max(128) }).parse(req.body)
+  const input = z.object({ name: z.string().trim().min(2).max(120), email: z.email().transform((value) => value.toLowerCase()), phone: phoneSchema, role: z.enum(["renter", "landlord", "admin"]), password: z.string().min(8).max(128) }).parse(req.body)
   const hash = await bcrypt.hash(input.password, 12)
   const { rows } = await pool.query("INSERT INTO users(name,email,phone,password_hash,role) VALUES($1,$2,$3,$4,$5) RETURNING id,name,email,phone,role,status,avatar_url,created_at", [input.name, input.email, input.phone.replace(/\s/g, ""), hash, input.role])
   res.status(201).json({ item: userView(rows[0]) })
 })
 
 router.patch("/users/:id", async (req, res) => {
-  const input = z.object({ name: z.string().trim().min(2).max(120).optional(), email: z.email().transform((value) => value.toLowerCase()).optional(), phone: z.string().trim().min(9).max(20).optional(), role: z.enum(["renter", "landlord", "admin"]).optional(), status: z.enum(["active", "locked"]).optional(), password: z.string().min(8).max(128).optional() }).parse(req.body)
+  const input = z.object({ name: z.string().trim().min(2).max(120).optional(), email: z.email().transform((value) => value.toLowerCase()).optional(), phone: phoneSchema.optional(), role: z.enum(["renter", "landlord", "admin"]).optional(), status: z.enum(["active", "locked"]).optional(), password: z.string().min(8).max(128).optional() }).parse(req.body)
   if (req.params.id === req.user.id && (input.role && input.role !== "admin" || input.status === "locked")) return res.status(400).json({ error: "Không thể tự gỡ quyền quản trị hoặc khóa tài khoản của chính mình." })
   const passwordHash = input.password ? await bcrypt.hash(input.password, 12) : null
   const client = await pool.connect()

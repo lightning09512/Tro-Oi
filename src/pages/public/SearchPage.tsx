@@ -230,6 +230,8 @@ export default function SearchPage() {
   const [requestError, setRequestError] = useState("")
   const [filterError, setFilterError] = useState("")
   const [requestVersion, setRequestVersion] = useState(0)
+  const [aiFallbackNote, setAiFallbackNote] = useState("")
+  const [locating, setLocating] = useState(false)
   const keyword = searchParams.get("q")?.trim() ?? ""
   const latitude = Number(searchParams.get("lat"))
   const longitude = Number(searchParams.get("lng"))
@@ -263,6 +265,55 @@ export default function SearchPage() {
     return merged.slice(0, 4)
   }, [listings, users])
 
+  const searchNearMe = () => {
+    setFilterError("")
+    if (!("geolocation" in navigator)) {
+      setFilterError("Trình duyệt không hỗ trợ định vị. Hãy chọn khu vực trong bộ lọc.")
+      return
+    }
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocating(false)
+        // Đọc URL hiện tại (không dùng giá trị của lần render cũ) để giữ bán kính người dùng vừa chọn.
+        const next = new URLSearchParams(window.location.search)
+        const chosenRadius = Number(next.get("radiusKm"))
+        next.set("lat", position.coords.latitude.toFixed(6))
+        next.set("lng", position.coords.longitude.toFixed(6))
+        next.set("radiusKm", String(Number.isFinite(chosenRadius) && chosenRadius >= 1 && chosenRadius <= 100 ? chosenRadius : radiusKm))
+        next.delete("location")
+        setRemotePage(1)
+        setSearchParams(next)
+      },
+      (error) => {
+        setLocating(false)
+        setFilterError(error.code === error.PERMISSION_DENIED
+          ? "Bạn đã từ chối quyền vị trí. Hãy cho phép định vị hoặc chọn khu vực trong bộ lọc."
+          : "Không lấy được vị trí hiện tại. Vui lòng thử lại hoặc chọn khu vực trong bộ lọc.")
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    )
+  }
+
+  const radiusOptions = useMemo(
+    () => [...new Set([1, 2, 3, 5, 10, 20, 50, radiusKm])].sort((a, b) => a - b),
+    [radiusKm],
+  )
+  const changeRadius = (value: number) => {
+    const next = new URLSearchParams(window.location.search)
+    next.set("radiusKm", String(value))
+    setRemotePage(1)
+    setSearchParams(next)
+  }
+  const nearMapZoom = radiusKm <= 2 ? 14 : radiusKm <= 5 ? 13 : radiusKm <= 10 ? 12 : radiusKm <= 20 ? 11 : 10
+
+  const clearNearSearch = () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete("lat"); next.delete("lng"); next.delete("radiusKm")
+    setRemotePage(1)
+    setSearchParams(next)
+  }
+
   const isNearSearch =
     searchParams.has("lat") &&
     searchParams.has("lng") &&
@@ -286,16 +337,17 @@ export default function SearchPage() {
     params.set("sort", isNearSearch ? "nearby" : sort === "price-low" ? "price_asc" : sort === "price-high" ? "price_desc" : "newest")
     setLoadingRooms(true)
     setRequestError("")
-    if (remotePage === 1) { setRemoteRooms([]); setRemoteTotal(0) }
+    if (remotePage === 1) { setRemoteRooms([]); setRemoteTotal(0); setAiFallbackNote("") }
     const request = keyword
-      ? apiRequest<{ items: RentalListing[]; total: number }>("ai/search", {
+      ? apiRequest<{ items: RentalListing[]; total: number; fallbackNote?: string | null }>("ai/search", {
         method: "POST",
         body: JSON.stringify({ query: keyword }),
       })
-      : apiRequest<{ items: RentalListing[]; total: number }>(`listings?${params.toString()}`)
+      : apiRequest<{ items: RentalListing[]; total: number; fallbackNote?: string | null }>(`listings?${params.toString()}`)
     request
       .then((result) => {
         if (!current) return
+        setAiFallbackNote(result.fallbackNote ?? "")
         setRemoteRooms((items) => remotePage === 1 ? result.items : [...items, ...result.items])
         setRemoteTotal(result.total)
       })
@@ -479,6 +531,7 @@ export default function SearchPage() {
           <section className="results" aria-busy={loadingRooms}>
             {filterError && !filterOpen && <p className="public-filter-error" role="alert">{filterError}</p>}
             {keyword && <div className="public-search-term">Kết quả AI cho <strong>“{keyword}”</strong><button type="button" aria-label="Xóa từ khóa tìm kiếm" onClick={() => { const next = new URLSearchParams(searchParams); next.delete("q"); setSearchParams(next) }}><Icon name="close" size={16}/></button></div>}
+            {keyword && aiFallbackNote && <p className="public-search-fallback-note" role="status"><Icon name="search" size={15}/> {aiFallbackNote}</p>}
             <div className="results-head">
               <div>
                 <h1>Phòng trọ tại {locationLabel}</h1>
@@ -488,6 +541,27 @@ export default function SearchPage() {
                 </p>
               </div>
               <div className="view-actions">
+                <label className="search-radius">
+                  <span>Bán kính</span>
+                  <select
+                    aria-label="Bán kính tìm quanh tôi"
+                    value={radiusKm}
+                    onChange={(event) => changeRadius(Number(event.target.value))}
+                  >
+                    {radiusOptions.map((value) => (
+                      <option key={value} value={value}>{value} km</option>
+                    ))}
+                  </select>
+                </label>
+                {isNearSearch ? (
+                  <button type="button" className="search-near-me active" onClick={clearNearSearch} aria-pressed="true">
+                    <Icon name="pin" size={16} /> Tắt tìm quanh tôi
+                  </button>
+                ) : (
+                  <button type="button" className="search-near-me" onClick={searchNearMe} disabled={locating}>
+                    <Icon name="pin" size={16} /> {locating ? "Đang định vị…" : "Tìm quanh tôi"}
+                  </button>
+                )}
                 <select
                   aria-label="Sắp xếp kết quả"
                   value={sort}
@@ -517,7 +591,7 @@ export default function SearchPage() {
             </div>
             {requestError ? <section className="public-empty-state" role="alert"><Icon name="shield" size={26}/><h2>Chưa tải được danh sách phòng</h2><p>{requestError}</p><Button variant="outline" onClick={() => setRequestVersion((version) => version + 1)}>Thử lại</Button></section> : matchingRooms.length ? (
               map ? (
-                locatedRooms.length ? <Suspense fallback={<div className="map-view map-loading">Đang tải bản đồ…</div>}><RoomMap listings={locatedRooms} center={isNearSearch ? [latitude, longitude] : [locatedRooms[0].latitude, locatedRooms[0].longitude]} zoom={isNearSearch ? 13 : 11} note="Vị trí do người đăng cung cấp; hãy xác nhận địa chỉ trước khi đi xem." /></Suspense> : <div className="public-empty-state"><Icon name="map" size={28}/><h2>Chưa có vị trí bản đồ cho các phòng này</h2><p>Bạn vẫn có thể xem ảnh và liên hệ người đăng từ danh sách.</p><Button variant="outline" onClick={() => setMap(false)}>Xem danh sách phòng</Button></div>
+                locatedRooms.length ? <Suspense fallback={<div className="map-view map-loading">Đang tải bản đồ…</div>}><RoomMap listings={locatedRooms} center={isNearSearch ? [latitude, longitude] : [locatedRooms[0].latitude, locatedRooms[0].longitude]} zoom={isNearSearch ? nearMapZoom : 11} note="Vị trí do người đăng cung cấp; hãy xác nhận địa chỉ trước khi đi xem." /></Suspense> : <div className="public-empty-state"><Icon name="map" size={28}/><h2>Chưa có vị trí bản đồ cho các phòng này</h2><p>Bạn vẫn có thể xem ảnh và liên hệ người đăng từ danh sách.</p><Button variant="outline" onClick={() => setMap(false)}>Xem danh sách phòng</Button></div>
               ) : (
                 <div className={matchingRooms.length === 4 ? "result-grid result-grid--balanced" : "result-grid"}>
                   {matchingRooms.map((room) => (

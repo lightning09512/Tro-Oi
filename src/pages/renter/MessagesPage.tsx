@@ -81,7 +81,6 @@ export default function MessagesPage() {
   const qrDialogRef = useRef<HTMLElement>(null)
   useDialogFocus(scheduleDialogRef, () => setScheduleModalOpen(false), scheduleModalOpen)
   useDialogFocus(contactDialogRef, () => setSelectContact(false), selectContact)
-  useDialogFocus(qrDialogRef, () => setQrModalOpen(false), qrModalOpen)
 
   // Zalo-Style Attachments & Interactive Features
   const imageInputRef = useRef<HTMLInputElement>(null)
@@ -103,6 +102,7 @@ export default function MessagesPage() {
   const [emojiOpen, setEmojiOpen] = useState(false)
   const [quickReplyOpen, setQuickReplyOpen] = useState(false)
   const [qrModalOpen, setQrModalOpen] = useState(false)
+  useDialogFocus(qrDialogRef, () => setQrModalOpen(false), qrModalOpen)
   const [searchInChat, setSearchInChat] = useState(false)
   const [inChatQuery, setInChatQuery] = useState("")
   const [callingState, setCallingState] = useState<{ type: "voice" | "video"; open: boolean } | null>(null)
@@ -1213,7 +1213,7 @@ export default function MessagesPage() {
                   id="message-entry"
                   className="zalo-input-field"
                   aria-label="Viết tin nhắn"
-                  maxLength={5000}
+                  maxLength={4000}
                   value={message}
                   onChange={(event) => setMessage(event.target.value)}
                   placeholder={`Nhập @, tin nhắn tới ${selected.name}`}

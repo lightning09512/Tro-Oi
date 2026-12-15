@@ -7,6 +7,7 @@ import {
   usePlatform,
   type ForumPost,
   type PostComment,
+  type ReactionType,
 } from "@/contexts/PlatformContext"
 import { VerifiedTick, vipAvatarFrameStyle } from "@/components/common/VipUserBadge"
 import { useToast } from "@/contexts/ToastContext"
@@ -50,8 +51,19 @@ function deriveCleanInitials(name?: string, fallbackInitials?: string): string {
   return ""
 }
 
+const REACTIONS: Array<{ type: ReactionType; emoji: string; label: string }> = [
+  { type: "like", emoji: "👍", label: "Thích" },
+  { type: "love", emoji: "❤️", label: "Yêu thích" },
+  { type: "haha", emoji: "😆", label: "Haha" },
+  { type: "wow", emoji: "😮", label: "Wow" },
+  { type: "sad", emoji: "😢", label: "Buồn" },
+  { type: "angry", emoji: "😡", label: "Phẫn nộ" },
+]
+const reactionInfo = (type: ReactionType | null | undefined) =>
+  REACTIONS.find((item) => item.type === type) ?? REACTIONS[0]
+
 async function uploadForumImageFile(file: File): Promise<string> {
-  if (file.size > 3_000_000 || !file.type.startsWith("image/")) {
+  if (file.size > 3_000_000 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
     throw new Error("Chọn một ảnh JPG, PNG hoặc WebP nhỏ hơn 3 MB.")
   }
 
@@ -226,6 +238,37 @@ function PostCard({
 
   const isOwner = user?.id === post.authorId
   const liked = user ? post.likedBy.includes(user.id) : false
+  const myReaction: ReactionType | null = liked && user ? (post.reactions?.[user.id] ?? "like") : null
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const pickerTimer = useRef<number | undefined>(undefined)
+  const topReactions = useMemo(() => {
+    const counts = new Map<ReactionType, number>()
+    for (const userId of post.likedBy) {
+      const type = post.reactions?.[userId] ?? "like"
+      counts.set(type, (counts.get(type) ?? 0) + 1)
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([type]) => reactionInfo(type))
+  }, [post.likedBy, post.reactions])
+  const react = async (type?: ReactionType) => {
+    setPickerOpen(false)
+    if (!user) return onLogin()
+    try {
+      await togglePostLike(post.id, user, type)
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Không thể cập nhật cảm xúc.",
+      )
+    }
+  }
+  const openPickerSoon = () => {
+    window.clearTimeout(pickerTimer.current)
+    pickerTimer.current = window.setTimeout(() => setPickerOpen(true), 350)
+  }
+  const closePickerSoon = () => {
+    window.clearTimeout(pickerTimer.current)
+    pickerTimer.current = window.setTimeout(() => setPickerOpen(false), 300)
+  }
+  useEffect(() => () => window.clearTimeout(pickerTimer.current), [])
   const author = users.find((item) => item.id === post.authorId)
   const isKnownLandlord =
     author?.role === "landlord" ||
@@ -752,17 +795,12 @@ function PostCard({
           {post.likes > 0 ? (
             <span
               className="post-like-count"
-              aria-label={`${post.likes} lượt yêu thích`}
+              aria-label={`${post.likes} lượt cảm xúc`}
             >
-              <span className="fb-like-badge-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  width="11"
-                  height="11"
-                  fill="currentColor"
-                >
-                  <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5a5.5 5.5 0 0 0 1-8.9Z" />
-                </svg>
+              <span className="post-reaction-emojis" aria-hidden="true">
+                {topReactions.map((item) => (
+                  <span key={item.type} title={item.label}>{item.emoji}</span>
+                ))}
               </span>
               <span>{post.likes}</span>
             </span>
@@ -786,38 +824,55 @@ function PostCard({
       <div
         className={`reaction-bar${!hasStats && hasImage ? " after-media" : ""}`}
       >
-        <button
-          type="button"
-          className={liked ? "liked" : ""}
-          onClick={async () => {
-            if (!user) return onLogin()
-            try {
-              await togglePostLike(post.id, user)
-            } catch (error) {
-              setActionError(
-                error instanceof Error
-                  ? error.message
-                  : "Không thể cập nhật lượt yêu thích.",
-              )
-            }
-          }}
+        <span
+          className="reaction-picker-wrap"
+          onMouseEnter={openPickerSoon}
+          onMouseLeave={closePickerSoon}
+          onKeyDown={(event) => { if (event.key === "Escape") setPickerOpen(false) }}
         >
-          {liked ? (
-            <svg
-              aria-hidden="true"
-              className="icon"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-            >
-              <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5a5.5 5.5 0 0 0 1-8.9Z" />
-            </svg>
-          ) : (
-            <Icon name="heart" size={18} />
+          <button
+            type="button"
+            className={`reaction-main${myReaction ? ` liked reaction-${myReaction}` : ""}`}
+            aria-pressed={Boolean(myReaction)}
+            onClick={() => react(myReaction ?? undefined)}
+            onContextMenu={(event) => { event.preventDefault(); setPickerOpen(true) }}
+          >
+            {myReaction ? (
+              <span className="reaction-emoji" aria-hidden="true">{reactionInfo(myReaction).emoji}</span>
+            ) : (
+              <Icon name="heart" size={18} />
+            )}
+            <span>{myReaction ? reactionInfo(myReaction).label : "Thích"}</span>
+          </button>
+          <button
+            type="button"
+            className="reaction-more"
+            aria-label="Chọn cảm xúc khác"
+            aria-haspopup="true"
+            aria-expanded={pickerOpen}
+            onClick={() => setPickerOpen((value) => !value)}
+          >
+            ▾
+          </button>
+          {pickerOpen && (
+            <span className="reaction-picker" role="menu" aria-label="Chọn cảm xúc">
+              {REACTIONS.map((item) => (
+                <button
+                  key={item.type}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={myReaction === item.type}
+                  aria-label={item.label}
+                  title={item.label}
+                  className={myReaction === item.type ? "selected" : ""}
+                  onClick={() => react(item.type)}
+                >
+                  {item.emoji}
+                </button>
+              ))}
+            </span>
           )}
-          <span>Yêu thích</span>
-        </button>
+        </span>
 
         <button
           type="button"

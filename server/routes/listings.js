@@ -43,6 +43,8 @@ const lookup = async (id) => pool.query(`${listingSelect} WHERE l.id=$1 LIMIT 1`
 const canManage = (req, row) => req.user.role === "admin" || row.owner_id === req.user.id
 
 const AMENITY_SYNONYMS = {
+  "wi-fi": ["%wi-fi%", "%wifi%", "%wi fi%", "%internet%"],
+  "wifi": ["%wi-fi%", "%wifi%", "%wi fi%", "%internet%"],
   "ho boi": ["%ho boi%", "%be boi%", "%boi%"],
   "be boi": ["%ho boi%", "%be boi%", "%boi%"],
   "may nuoc nong": ["%nuoc nong%", "%nong lanh%"],
@@ -115,12 +117,14 @@ export const searchListings = async (input) => {
   const add = (sql, value) => { values.push(value); filters.push(sql.replace("?", `$${values.length}`)) }
   if (query.q) { values.push(`%${query.q}%`, `%${query.q}%`); filters.push(`(unaccent(l.title) ILIKE unaccent($${values.length - 1}) OR unaccent(l.location) ILIKE unaccent($${values.length}))`) }
   if (query.location) {
-    values.push(`%${query.location}%`)
+    // Khớp trọn cụm: "Quận 1" không được khớp "Quận 10", "Quận 12".
+    const escaped = query.location.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    values.push(`(^|[^[:alnum:]])${escaped}([^[:alnum:]]|$)`)
     const locIdx = values.length
     filters.push(`(
-      unaccent(l.location) ILIKE unaccent($${locIdx})
+      unaccent(l.location) ~* unaccent($${locIdx})
       OR (l.location_id IS NOT NULL AND l.location_id IN (
-        SELECT id FROM locations WHERE unaccent(name) ILIKE unaccent($${locIdx})
+        SELECT id FROM locations WHERE unaccent(name) ~* unaccent($${locIdx})
       ))
     )`)
   }
@@ -236,6 +240,10 @@ router.patch("/:id/status", requireAuth, async (req, res) => {
     if (!old || !canManage(req, old)) {
       await client.query("ROLLBACK")
       return res.status(old ? 403 : 404).json({ error: old ? "Bạn không sở hữu tin này." : "Không tìm thấy tin phòng." })
+    }
+    if (req.user.role === "admin" && input.status === "rejected" && !input.note?.trim()) {
+      await client.query("ROLLBACK")
+      return res.status(400).json({ error: "Vui lòng nhập lý do từ chối tin." })
     }
     const landlordTransitions = { active: ["hidden", "rented"], hidden: ["active", "rented"], rented: ["active", "hidden"] }
     if (req.user.role !== "admin" && !landlordTransitions[old.status]?.includes(input.status)) {

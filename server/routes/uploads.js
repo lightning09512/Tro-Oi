@@ -10,10 +10,22 @@ import { requireAuth, requireRole } from "../middleware/auth.js"
 const router = Router()
 const localUploadsDir = fileURLToPath(new URL("../uploads/", import.meta.url))
 const extensionByMimeType = new Map([["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"], ["image/avif", "avif"]])
+const IMAGE_TYPE_ERROR = "Chỉ nhận ảnh JPG, PNG, WebP hoặc AVIF."
+const badRequest = (message) => Object.assign(new Error(message), { status: 400, code: "INVALID_IMAGE" })
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 }, fileFilter: (_req, file, done) => {
-  if (!extensionByMimeType.has(file.mimetype)) return done(new Error("Chỉ nhận ảnh JPG, PNG, WebP hoặc AVIF."))
+  if (!extensionByMimeType.has(file.mimetype)) return done(badRequest(IMAGE_TYPE_ERROR))
   done(null, true)
 } })
+
+// Nhận dạng định dạng ảnh theo nội dung tệp (magic bytes), không tin vào đuôi tệp hay MIME khai báo.
+export function detectImageType(buffer) {
+  if (!buffer || buffer.length < 12) return null
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return "image/jpeg"
+  if (buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png"
+  if (buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP") return "image/webp"
+  if (buffer.toString("ascii", 4, 8) === "ftyp" && ["avif", "avis"].includes(buffer.toString("ascii", 8, 12))) return "image/avif"
+  return null
+}
 
 function formatFileSize(bytes) {
   if (!bytes) return "0 B"
@@ -34,6 +46,9 @@ const uploadAnyFile = multer({
 
 router.post("/image", requireAuth, requireRole("renter", "landlord", "admin"), upload.single("file"), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "Vui lòng chọn một ảnh." })
+  const detectedType = detectImageType(req.file.buffer)
+  if (!detectedType) return res.status(400).json({ error: `Tệp không phải ảnh hợp lệ. ${IMAGE_TYPE_ERROR}`, code: "INVALID_IMAGE" })
+  req.file.mimetype = detectedType
   const hasCloudinary = Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET)
   if (!hasCloudinary) {
     if (process.env.NODE_ENV === "production") return res.status(503).json({ error: "Cần cấu hình Cloudinary để lưu ảnh trên máy chủ production.", code: "UPLOAD_NOT_CONFIGURED" })

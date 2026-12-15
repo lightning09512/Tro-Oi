@@ -137,7 +137,7 @@ router.post("/chat", async (req, res) => {
             message.length > 2000
         ) {
             return res.status(400).json({
-                error: "Tin nhắn không hợp lệ"
+                error: "Vui lòng nhập nội dung tin nhắn (tối đa 2000 ký tự)."
             });
         }
 
@@ -158,8 +158,10 @@ router.post("/chat", async (req, res) => {
         }
 
         if (!gemini) {
+            // Chi tiết cấu hình chỉ ghi vào nhật ký máy chủ, không hiển thị cho người dùng.
+            console.warn("AI Chat: thiếu biến môi trường GEMINI_API_KEY");
             return res.status(503).json({
-                error: "Chưa cấu hình GEMINI_API_KEY"
+                error: "Trợ lý AI tạm thời chưa sẵn sàng. Bạn vui lòng thử lại sau hoặc dùng bộ lọc tìm phòng."
             });
         }
 

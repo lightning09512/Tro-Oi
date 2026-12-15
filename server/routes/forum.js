@@ -11,7 +11,8 @@ export const forumSelect = `SELECT p.*,u.name AS author_name,u.avatar_url AS aut
     'text',c.content,'createdAt',c.created_at,'parentId',c.parent_id
   ) ORDER BY c.created_at) FROM forum_comments c JOIN users cu ON cu.id=c.author_id
     WHERE c.post_id=p.id AND c.is_hidden=false),'[]'::json) AS comments,
-  COALESCE((SELECT json_agg(r.user_id ORDER BY r.created_at) FROM forum_reactions r WHERE r.post_id=p.id),'[]'::json) AS liked_by
+  COALESCE((SELECT json_agg(r.user_id ORDER BY r.created_at) FROM forum_reactions r WHERE r.post_id=p.id),'[]'::json) AS liked_by,
+  COALESCE((SELECT json_object_agg(r.user_id, r.reaction_type) FROM forum_reactions r WHERE r.post_id=p.id),'{}'::json) AS reactions
   FROM forum_posts p JOIN users u ON u.id=p.author_id`
 
 export const asForumPost = (row) => ({
@@ -26,6 +27,7 @@ export const asForumPost = (row) => ({
   image: row.image_url,
   likes: row.liked_by.length,
   likedBy: row.liked_by,
+  reactions: row.reactions ?? {},
   commentsCount: row.comments.length,
   comments: row.comments,
   status: row.status,
@@ -73,18 +75,32 @@ router.delete("/:id", requireAuth, async (req, res) => {
   res.json({ message: "Đã xóa bài viết." })
 })
 
+export const REACTION_TYPES = ["like", "love", "haha", "wow", "sad", "angry"]
+
+// Thả / đổi / gỡ cảm xúc: chọn lại đúng cảm xúc đang có thì gỡ, chọn cảm xúc khác thì đổi.
 router.post("/:id/like", requireAuth, async (req, res) => {
+  const { type } = z.object({ type: z.enum(REACTION_TYPES).optional() }).parse(req.body ?? {})
   const client = await pool.connect()
   try {
     await client.query("BEGIN")
     const post = await client.query("SELECT id FROM forum_posts WHERE id=$1 AND status='active' FOR UPDATE", [req.params.id])
     if (!post.rows[0]) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Không tìm thấy bài viết." }) }
-    const removed = await client.query("DELETE FROM forum_reactions WHERE post_id=$1 AND user_id=$2 RETURNING post_id", [req.params.id, req.user.id])
-    const liked = !removed.rowCount
-    if (liked) await client.query("INSERT INTO forum_reactions(post_id,user_id) VALUES($1,$2)", [req.params.id, req.user.id])
+    const existing = await client.query("SELECT reaction_type FROM forum_reactions WHERE post_id=$1 AND user_id=$2", [req.params.id, req.user.id])
+    const current = existing.rows[0]?.reaction_type ?? null
+    const requested = type ?? "like"
+    let reaction = null
+    if (current && (!type || current === requested)) {
+      await client.query("DELETE FROM forum_reactions WHERE post_id=$1 AND user_id=$2", [req.params.id, req.user.id])
+    } else if (current) {
+      await client.query("UPDATE forum_reactions SET reaction_type=$3 WHERE post_id=$1 AND user_id=$2", [req.params.id, req.user.id, requested])
+      reaction = requested
+    } else {
+      await client.query("INSERT INTO forum_reactions(post_id,user_id,reaction_type) VALUES($1,$2,$3)", [req.params.id, req.user.id, requested])
+      reaction = requested
+    }
     const count = await client.query("SELECT count(*)::int AS count FROM forum_reactions WHERE post_id=$1", [req.params.id])
     await client.query("COMMIT")
-    res.json({ liked, likes: count.rows[0].count })
+    res.json({ liked: Boolean(reaction), reaction, likes: count.rows[0].count })
   } catch (error) {
     await client.query("ROLLBACK")
     throw error
