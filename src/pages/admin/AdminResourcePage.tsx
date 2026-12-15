@@ -1107,9 +1107,57 @@ export default function AdminResourcePage() {
     }
   }
 
+  // Các thao tác làm thay đổi quyền truy cập hoặc khả năng hiển thị cần được xác nhận trước.
+  const confirmationFor = (id: string, status: string) => {
+    if (resource === "users") {
+      const item = users.find((value) => value.id === id)
+      if (item && status !== "locked")
+        return `Khóa tài khoản ${item.name}? Người dùng sẽ không thể đăng nhập cho đến khi được mở khóa.`
+    }
+    if (resource === "listings" && status === "hidden") {
+      const item = listings.find((value) => value.id === id)
+      return `Ẩn tin “${item?.title ?? "này"}”? Tin sẽ không còn hiển thị với người dùng.`
+    }
+    if (resource === "forum" && status === "hidden") {
+      const item = posts.find((value) => value.id === id)
+      const preview = item?.content ? item.content.slice(0, 60) + (item.content.length > 60 ? "…" : "") : ""
+      return `Ẩn bài viết${preview ? ` “${preview}”` : " này"}? Bài viết sẽ không còn hiển thị trên diễn đàn.`
+    }
+    return ""
+  }
+
+  const rejectListing = async (item: RentalListing) => {
+    if (busyRef.current) return
+    setActionError("")
+    const reason = window.prompt(`Nhập lý do từ chối tin “${item.title}” (sẽ gửi tới chủ trọ):`, "")
+    if (reason === null) return
+    if (!reason.trim()) {
+      setActionError("Vui lòng nhập lý do từ chối tin.")
+      return
+    }
+    busyRef.current = true
+    setBusyId(item.id)
+    try {
+      await setListingStatus(item.id, "rejected", undefined, reason.trim())
+      if (!isApiMode)
+        addNotification({
+          userId: item.ownerId,
+          title: "Tin cho thuê cần chỉnh sửa",
+          detail: `Tin “${item.title}” bị từ chối: ${reason.trim()}`,
+        })
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : "Không thể từ chối tin. Hãy thử lại.")
+    } finally {
+      busyRef.current = false
+      setBusyId("")
+    }
+  }
+
   const action = async (id: string, status: string) => {
     if (busyRef.current) return
     setActionError("")
+    const confirmation = confirmationFor(id, status)
+    if (confirmation && !window.confirm(confirmation)) return
     busyRef.current = true
     setBusyId(id)
     try {
@@ -2859,6 +2907,16 @@ export default function AdminResourcePage() {
                         onClick={() => action(item.id, "active")}
                       >
                         {item.status === "pending" ? "Duyệt tin" : "Hiện tin"}
+                      </button>
+                    )}
+
+                    {item.status === "pending" && (
+                      <button
+                        type="button"
+                        className="saas-btn-outline-danger"
+                        onClick={() => rejectListing(item)}
+                      >
+                        Từ chối
                       </button>
                     )}
 

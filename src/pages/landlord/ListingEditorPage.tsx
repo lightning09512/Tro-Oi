@@ -155,6 +155,10 @@ export default function ListingEditorPage() {
     event.preventDefault()
     if (savingRef.current || saved) return
     setError("")
+    if (uploading || uploadingRef.current) {
+      setError("Đang trong quá trình tải ảnh, vui lòng đợi ảnh tải xong trước khi lưu tin.")
+      return
+    }
     const priceVnd = parseVndDigits(form.price)
     if (!form.title.trim() || !form.location.trim() || priceVnd <= 0 || Number(form.area) <= 0 || !form.description.trim()) {
       setError("Vui lòng nhập tiêu đề, khu vực, giá, diện tích và mô tả hợp lệ.")
@@ -174,10 +178,6 @@ export default function ListingEditorPage() {
     }
     if (form.gallery.length < 2) {
       setError("Vui lòng tải lên ít nhất 2 ảnh thực tế của phòng trước khi gửi duyệt tin.")
-      return
-    }
-    if (uploading) {
-      setError("Đang trong quá trình tải ảnh, vui lòng đợi ảnh tải xong trước khi lưu tin.")
       return
     }
     const coverImage = form.image && form.gallery.includes(form.image) ? form.image : form.gallery[0] || ""
@@ -472,7 +472,7 @@ export default function ListingEditorPage() {
           </section>
 
           </fieldset>
-          <div className="editor-submit"><span>{existing ? "Nội dung cập nhật sẽ được gửi duyệt lại trước khi hiển thị." : "Tin mới sẽ ở trạng thái chờ duyệt trước khi hiển thị."}</span><Button icon="send" disabled={saving || uploading || saved}>{saving ? "Đang lưu tin…" : saved ? "Đã gửi duyệt" : existing ? "Lưu và gửi duyệt lại" : "Gửi duyệt tin"}</Button></div>
+          <div className="editor-submit"><span>{existing ? "Nội dung cập nhật sẽ được gửi duyệt lại trước khi hiển thị." : "Tin mới sẽ ở trạng thái chờ duyệt trước khi hiển thị."}</span><Button icon="send" disabled={saving || saved}>{saving ? "Đang lưu tin…" : saved ? "Đã gửi duyệt" : existing ? "Lưu và gửi duyệt lại" : "Gửi duyệt tin"}</Button></div>
         </form>}
       </div>
       {mapPickerOpen && (

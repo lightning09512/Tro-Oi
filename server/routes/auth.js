@@ -7,11 +7,16 @@ import { requireAuth } from "../middleware/auth.js"
 import { createToken } from "../middleware/auth.js"
 import { isEmailConfigured, sendRegistrationVerificationCode, sendPasswordResetCode } from "../services/emailService.js"
 
+// Số điện thoại: chỉ gồm chữ số, có thể bắt đầu bằng "+" và chứa khoảng trắng, dấu chấm, gạch ngang, ngoặc; 9–15 chữ số.
+export const phoneSchema = z.string().trim().min(9).max(20)
+  .regex(/^\+?[0-9\s().-]+$/, "Số điện thoại chỉ được chứa chữ số.")
+  .refine((value) => { const digits = value.replace(/\D/g, "").length; return digits >= 9 && digits <= 15 }, "Số điện thoại cần có từ 9 đến 15 chữ số.")
+
 const router = Router()
 const registerSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.email().transform((value) => value.toLowerCase()),
-  phone: z.string().trim().min(9).max(20),
+  phone: phoneSchema,
   password: z.string().min(8).max(128),
   role: z.enum(["renter", "landlord"]),
   verificationCode: z.string().regex(/^\d{6}$/),
@@ -161,7 +166,7 @@ router.patch("/me", requireAuth, async (req, res) => {
   const input = z.object({
     name: z.string().trim().min(2).max(120),
     email: z.email().transform((value) => value.toLowerCase()),
-    phone: z.string().trim().min(9).max(20),
+    phone: phoneSchema,
     avatarUrl: z.string().trim().max(1000).nullable().optional(),
   }).parse(req.body)
   const hasAvatar = input.avatarUrl !== undefined
@@ -180,6 +185,7 @@ router.post("/change-password", requireAuth, async (req, res) => {
   const input = z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(8).max(128) }).parse(req.body)
   const { rows } = await pool.query("SELECT password_hash FROM users WHERE id=$1", [req.user.id])
   if (!rows[0] || !(await bcrypt.compare(input.currentPassword, rows[0].password_hash))) return res.status(400).json({ error: "Mật khẩu hiện tại chưa chính xác." })
+  if (await bcrypt.compare(input.newPassword, rows[0].password_hash)) return res.status(400).json({ error: "Mật khẩu mới phải khác mật khẩu hiện tại." })
   const passwordHash = await bcrypt.hash(input.newPassword, 12)
   await pool.query("UPDATE users SET password_hash=$2,updated_at=now() WHERE id=$1", [req.user.id, passwordHash])
   res.json({ message: "Đổi mật khẩu thành công." })

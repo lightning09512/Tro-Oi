@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 from sentence_transformers import SentenceTransformer
 import re
+import unicodedata
 
 app = FastAPI(title="Tro-Oi AI Service")
 
@@ -18,13 +19,18 @@ class RankRequest(BaseModel):
     query: str
     descriptions: list[str]
 
+def contains_phrase(text: str, phrase: str) -> bool:
+    """Khớp trọn cụm từ (không khớp khi cụm là một phần của từ/số dài hơn)."""
+    return re.search(r"(?<![\w])" + re.escape(phrase) + r"(?![\w])", text) is not None
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
 @app.post("/parse-search")
 def parse_search(data: SearchRequest):
-    text = data.query.lower()
+    text = unicodedata.normalize("NFC", data.query).lower()
     filters = {
         "district": None,
         "max_price": None,
@@ -32,16 +38,16 @@ def parse_search(data: SearchRequest):
         "pets_allowed": None
     }
 
-    # Demo trích xuất điều kiện bằng quy tắc
+    # Trích xuất điều kiện bằng quy tắc; so khớp trọn cụm từ và ưu tiên cụm dài nhất
+    # để "quận 10" không bị nhận thành "quận 1".
     districts = [
-        "bình thạnh", "thủ đức", "gò vấp",
-        "tân bình", "quận 1", "quận 7"
+        "bình thạnh", "thủ đức", "gò vấp", "tân bình", "tân phú", "phú nhuận",
+        "quận 1", "quận 3", "quận 6", "quận 7", "quận 8", "quận 10", "quận 12"
     ]
 
-    for district in districts:
-        if district in text:
-            filters["district"] = district
-            break
+    matched = [d for d in districts if contains_phrase(text, d)]
+    if matched:
+        filters["district"] = max(matched, key=len)
 
     price = re.search(
         r"(?:dưới|tối đa|không quá)\s*(\d+(?:[.,]\d+)?)\s*(triệu|tr)",
@@ -54,13 +60,29 @@ def parse_search(data: SearchRequest):
     amenity_names = {
         "máy lạnh": "air_conditioner",
         "điều hòa": "air_conditioner",
+        "điều hoà": "air_conditioner",
         "gác": "loft",
         "ban công": "balcony",
-        "máy giặt": "washing_machine"
+        "máy giặt": "washing_machine",
+        "wifi": "wifi",
+        "wi-fi": "wifi",
+        "wi fi": "wifi",
+        "internet": "wifi",
+        "hồ bơi": "swimming_pool",
+        "bể bơi": "swimming_pool",
+        "nước nóng": "water_heater",
+        "nóng lạnh": "water_heater",
+        "tủ lạnh": "refrigerator",
+        "thang máy": "elevator",
+        "chỗ để xe": "parking",
+        "bãi xe": "parking",
+        "wc riêng": "private_wc",
+        "vệ sinh riêng": "private_wc",
+        "khép kín": "private_wc",
     }
 
     for keyword, code in amenity_names.items():
-        if keyword in text and code not in filters["amenities"]:
+        if contains_phrase(text, keyword) and code not in filters["amenities"]:
             filters["amenities"].append(code)
 
     if "cho nuôi mèo" in text or "cho nuôi thú cưng" in text:

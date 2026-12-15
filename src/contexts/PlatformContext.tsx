@@ -75,6 +75,8 @@ export interface RoomReview {
   createdAt: string
 }
 
+export type ReactionType = "like" | "love" | "haha" | "wow" | "sad" | "angry"
+
 export interface ForumPost {
   id: string
   authorId: string
@@ -87,6 +89,8 @@ export interface ForumPost {
   image: string
   likes: number
   likedBy: string[]
+  /** userId -> loại cảm xúc */
+  reactions?: Record<string, ReactionType>
   commentsCount: number
   comments: PostComment[]
   status: ContentStatus
@@ -428,13 +432,13 @@ interface PlatformContextValue {
   refreshListings: () => Promise<void>
   saveListing: (value: RentalListing) => Promise<void>
   deleteListing: (id: string) => Promise<void>
-  setListingStatus: (id: string, status: ListingStatus, currentTenantId?: string | null) => Promise<void>
+  setListingStatus: (id: string, status: ListingStatus, currentTenantId?: string | null, note?: string) => Promise<void>
   incrementListingViews: (id: string) => Promise<void>
   incrementListingContacts: (id: string) => Promise<string | undefined>
   savePost: (value: ForumPost) => Promise<void>
   deletePost: (id: string) => Promise<void>
   setPostStatus: (id: string, status: ContentStatus) => Promise<void>
-  togglePostLike: (id: string, user: AuthUser) => Promise<void>
+  togglePostLike: (id: string, user: AuthUser, type?: ReactionType) => Promise<void>
   addComment: (id: string, user: AuthUser, text: string, parentId?: string) => Promise<void>
   deleteComment: (postId: string, commentId: string) => Promise<void>
   editComment: (postId: string, commentId: string, text: string) => Promise<void>
@@ -614,9 +618,9 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       if (isApiMode) await apiRequest(`listings/${encodeURIComponent(id)}`, { method: "DELETE" })
       setListings((current) => current.filter((item) => item.id !== id))
     },
-    setListingStatus: async (id, status, currentTenantId) => {
+    setListingStatus: async (id, status, currentTenantId, note) => {
       if (isApiMode) {
-        const result = await apiRequest<{ item: RentalListing }>(`listings/${encodeURIComponent(id)}/status`, { method: "PATCH", body: JSON.stringify({ status, currentTenantId }) })
+        const result = await apiRequest<{ item: RentalListing }>(`listings/${encodeURIComponent(id)}/status`, { method: "PATCH", body: JSON.stringify({ status, currentTenantId, ...(note ? { note } : {}) }) })
         setListings((current) => current.map((item) => item.id === id ? result.item : item))
         return
       }
@@ -660,16 +664,27 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       }
       setFeedPosts((current) => current.map((item) => item.id === id ? { ...item, status } : item))
     },
-    togglePostLike: async (id, actingUser) => {
+    togglePostLike: async (id, actingUser, type) => {
+      const applyReaction = (post: ForumPost, reaction: ReactionType | null, likes?: number): ForumPost => {
+        const reactions = { ...(post.reactions ?? {}) }
+        const others = post.likedBy.filter((userId) => userId !== actingUser.id)
+        if (reaction) reactions[actingUser.id] = reaction
+        else delete reactions[actingUser.id]
+        const likedBy = reaction ? [...others, actingUser.id] : others
+        return { ...post, reactions, likedBy, likes: likes ?? likedBy.length }
+      }
       if (isApiMode) {
-        const result = await apiRequest<{ liked: boolean; likes: number }>(`forum/${encodeURIComponent(id)}/like`, { method: "POST" })
-        setFeedPosts((current) => current.map((post) => post.id !== id ? post : { ...post, likedBy: result.liked ? [...post.likedBy, actingUser.id] : post.likedBy.filter((userId) => userId !== actingUser.id), likes: result.likes }))
+        const result = await apiRequest<{ liked: boolean; reaction?: ReactionType | null; likes: number }>(`forum/${encodeURIComponent(id)}/like`, { method: "POST", body: JSON.stringify(type ? { type } : {}) })
+        const reaction = result.liked ? (result.reaction ?? type ?? "like") : null
+        setFeedPosts((current) => current.map((post) => post.id !== id ? post : applyReaction(post, reaction, result.likes)))
         return
       }
       setFeedPosts((current) => current.map((post) => {
         if (post.id !== id) return post
-        const liked = post.likedBy.includes(actingUser.id)
-        return { ...post, likedBy: liked ? post.likedBy.filter((userId) => userId !== actingUser.id) : [...post.likedBy, actingUser.id], likes: Math.max(0, post.likes + (liked ? -1 : 1)) }
+        const currentReaction = post.likedBy.includes(actingUser.id) ? (post.reactions?.[actingUser.id] ?? "like") : null
+        const requested = type ?? "like"
+        const next = currentReaction && (!type || currentReaction === requested) ? null : requested
+        return applyReaction(post, next)
       }))
     },
     addComment: async (id, actingUser, text, parentId) => {

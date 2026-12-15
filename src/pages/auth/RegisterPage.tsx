@@ -66,6 +66,8 @@ export default function RegisterPage() {
       return setError("Vui lòng điền đầy đủ các trường bắt buộc.")
     if (!/^\S+@\S+\.\S+$/.test(values.email))
       return setError("Email chưa đúng định dạng.")
+    if (!/^\+?[0-9\s().-]+$/.test(values.phone.trim()) || !/^\d{9,15}$/.test(values.phone.replace(/\D/g, "")))
+      return setError("Số điện thoại chỉ gồm chữ số (9–15 số), ví dụ 0901 234 567.")
     if (codeSentEmail !== values.email.trim().toLocaleLowerCase("vi"))
       return setError("Hãy gửi mã xác minh tới email này trước.")
     if (!/^\d{6}$/.test(verificationCode))

@@ -140,7 +140,12 @@ export default function ChatbotWidget() {
 
   async function executeSendMessage(textToSend: string) {
     const message = textToSend.trim();
-    if (!message || loading) return;
+    if (loading) return;
+    if (!message) {
+      setError("Vui lòng nhập nội dung trước khi gửi.");
+      inputRef.current?.focus();
+      return;
+    }
 
     const previous = messages;
 
@@ -174,9 +179,9 @@ export default function ChatbotWidget() {
       }
     } catch (err) {
       setError(
-        err instanceof Error
+        err instanceof Error && err.message !== "Failed to fetch"
           ? err.message
-          : "Đã xảy ra lỗi khi kết nối với AI.",
+          : "Không kết nối được Trợ lý AI. Vui lòng thử lại.",
       );
     } finally {
       setLoading(false);
@@ -434,13 +439,13 @@ export default function ChatbotWidget() {
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Nhập nhu cầu tìm phòng..."
                 className="w-full rounded-2xl border border-gray-200 bg-gray-50/80 py-2.5 pl-3.5 pr-16 text-xs text-gray-800 placeholder-gray-400 transition focus:border-[#059669] focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                maxLength={1000}
+                maxLength={2000}
                 disabled={loading}
               />
 
               <button
                 type="submit"
-                disabled={loading || !input.trim()}
+                disabled={loading}
                 className="absolute right-1.5 rounded-xl bg-gradient-to-r from-[#0F5132] to-[#059669] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:opacity-95 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Gửi

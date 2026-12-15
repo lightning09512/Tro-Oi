@@ -438,6 +438,11 @@ export default function AccountPage({
       setPasswordError("Mật khẩu mới cần tối thiểu 8 ký tự.")
       return
     }
+    if (newPassword === currentPassword) {
+      setPasswordStatus("error")
+      setPasswordError("Mật khẩu mới phải khác mật khẩu hiện tại.")
+      return
+    }
     if (newPassword !== confirm) {
       setPasswordStatus("error")
       setPasswordError("Xác nhận mật khẩu chưa trùng khớp với mật khẩu mới.")

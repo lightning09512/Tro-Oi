@@ -17169,3 +17169,49 @@ input[type="file"]::file-selector-button:hover {
 .zalo-end-call-btn:hover {
   background: #dc2626;
 }
+
+/* Tìm quanh tôi (GPS) và ghi chú Smart Fallback của tìm kiếm AI */
+.view-actions button.search-near-me, .public-search .view-actions button.search-near-me {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 12px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.view-actions .search-near-me:disabled { opacity: 0.6; cursor: progress; }
+.public-search-fallback-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fff7e6;
+  border: 1px solid #f5d48a;
+  color: #7a4b00;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.public-search .view-actions button.search-near-me,.view-actions button.search-near-me{border-radius:10px!important;margin-right:9px}
+.view-actions .search-near-me+select+button{border-radius:8px 0 0 8px}
+
+/* Chọn cảm xúc bài viết diễn đàn */
+.reaction-bar .reaction-picker-wrap{position:relative;display:inline-flex;align-items:center}
+.reaction-bar .reaction-picker-wrap .reaction-more{width:26px;min-width:26px;padding:0;font-size:12px;color:#7a877e}
+.reaction-bar .reaction-emoji{font-size:17px;line-height:1}
+.reaction-bar .reaction-main.reaction-love{color:#c0392b}
+.reaction-bar .reaction-main.reaction-angry{color:#c0562b}
+.reaction-bar .reaction-main.reaction-haha,.reaction-bar .reaction-main.reaction-wow,.reaction-bar .reaction-main.reaction-sad{color:#b7791f}
+.reaction-picker{position:absolute;bottom:calc(100% + 6px);left:0;z-index:30;display:flex;gap:2px;padding:5px 7px;border:1px solid #e2e9e3;border-radius:999px;background:#fff;box-shadow:0 8px 24px rgba(20,40,30,.16)}
+.reaction-bar .reaction-picker button{width:38px;min-width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;font-size:22px;line-height:1;background:transparent;transition:transform .12s ease}
+.reaction-bar .reaction-picker button:hover,.reaction-bar .reaction-picker button:focus-visible{transform:translateY(-3px) scale(1.18);background:transparent}
+.reaction-bar .reaction-picker button.selected{background:#eef6f0}
+.post-reaction-emojis{display:inline-flex;margin-right:4px;font-size:13px;line-height:1}
+.post-reaction-emojis span+span{margin-left:-3px}
+
+/* Chọn bán kính cho Tìm quanh tôi */
+.view-actions .search-radius{display:inline-flex;align-items:center;gap:6px;margin-right:9px;font-size:13px;color:#586562;white-space:nowrap}
+.view-actions .search-radius select{margin-right:0;width:auto;min-width:84px}
+@media(max-width:600px){.results-head{flex-wrap:wrap;gap:10px}.view-actions{flex-wrap:wrap;row-gap:8px}.view-actions .search-radius span{display:none}}
