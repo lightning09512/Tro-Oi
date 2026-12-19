@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useState, type CSSProperties, type ReactNode } from "react"
 import { useNavigate } from "react-router"
 import { rooms } from "@/mocks/content"
 import { useFavorites } from "@/contexts/FavoritesContext"
@@ -8,9 +8,11 @@ import useAuth from "@/hooks/useAuth"
 export function Icon({
   name,
   size = 20,
+  style,
 }: {
   name: string
   size?: number
+  style?: CSSProperties
 }) {
   const paths: Record<string, ReactNode> = {
     search: (
@@ -325,6 +327,7 @@ export function Icon({
       className="icon"
       width={size}
       height={size}
+      style={style}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

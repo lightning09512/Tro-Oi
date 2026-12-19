@@ -667,7 +667,7 @@ export default function AdminResourcePage() {
       if (userRoleFilter === "landlord" && u.role !== "landlord") return false
       if (
         userRoleFilter === "tenant" &&
-        u.role !== "tenant" &&
+        (u.role as string) !== "tenant" &&
         (u.role as string) !== "renter"
       ) {
         return false
@@ -716,7 +716,7 @@ export default function AdminResourcePage() {
     const total = users.length
     const landlord = users.filter((u) => u.role === "landlord").length
     const tenant = users.filter(
-      (u) => u.role === "tenant" || (u.role as string) === "renter",
+      (u) => (u.role as string) === "tenant" || (u.role as string) === "renter",
     ).length
     const admin = users.filter((u) => u.role === "admin").length
 
@@ -4298,24 +4298,26 @@ export default function AdminResourcePage() {
     )
   }
 
+  const activeResource = resource as Resource
+
   return (
-    <main className={`admin-resource-page management-page management-admin admin-resource-page--${resource}`}>
+    <main className={`admin-resource-page management-page management-admin admin-resource-page--${activeResource}`}>
       <div className="resource-page-heading">
         <div>
-          <h1>{title[resource]}</h1>
-          <p>{description[resource]}</p>
+          <h1>{title[activeResource]}</h1>
+          <p>{description[activeResource]}</p>
         </div>
         <div>
-          {(resource === "users" || resource === "categories") && (
+          {(activeResource === "users" || activeResource === "categories") && (
             <Button icon="plus" onClick={() => openEdit()}>
               Thêm mới
             </Button>
           )}
-          {resource !== "reports" && (
+          {activeResource !== "reports" && (
             <Button
               variant="outline"
               icon="download"
-              onClick={() => downloadCsv(`${resource}-tro-oi.csv`, filtered)}
+              onClick={() => downloadCsv(`${activeResource}-tro-oi.csv`, filtered)}
             >
               Tải CSV
             </Button>
@@ -4328,7 +4330,7 @@ export default function AdminResourcePage() {
         </p>
       )}
       <section
-        className={`resource-panel resource-panel--${resource}`}
+        className={`resource-panel resource-panel--${activeResource}`}
         aria-busy={Boolean(busyId) || connectionState === "loading"}
       >
         {connectionState === "loading" && (
@@ -4345,10 +4347,10 @@ export default function AdminResourcePage() {
           <label className="workspace-search">
             <Icon name="search" />
             <input
-              aria-label={`Tìm trong ${title[resource].toLocaleLowerCase("vi")}`}
+              aria-label={`Tìm trong ${title[activeResource].toLocaleLowerCase("vi")}`}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={`Tìm trong ${title[resource].toLocaleLowerCase("vi")}`}
+              placeholder={`Tìm trong ${title[activeResource].toLocaleLowerCase("vi")}`}
               autoComplete="off"
               spellCheck={false}
             />
@@ -4359,7 +4361,7 @@ export default function AdminResourcePage() {
             aria-label="Lọc trạng thái"
           >
             <option value="all">Tất cả trạng thái</option>
-            {statusOptions[resource].map((value) => (
+            {statusOptions[activeResource].map((value) => (
               <option value={value} key={value}>
                 {statusText[value]}
               </option>
@@ -4367,9 +4369,9 @@ export default function AdminResourcePage() {
           </select>
           <span>{filtered.length} kết quả</span>
         </div>
-        <div className={`resource-list resource-list--${resource}`}>
+        <div className={`resource-list resource-list--${activeResource}`}>
           {filtered.map((row) => (
-            <article className={`resource-row resource-row--${resource}`} key={row.id}>
+            <article className={`resource-row resource-row--${activeResource}`} key={row.id}>
               {row.image && (
                 <img
                   className="resource-row-media"

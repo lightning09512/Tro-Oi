@@ -609,7 +609,7 @@ export default function AdminDashboardPage() {
     // Lọc theo Khu vực / Tỉnh thành
     if (appliedFilters.area !== "all") {
       source = source.filter((item) => {
-        const loc = `${item.location} ${item.district || ""}`.toLowerCase()
+        const loc = `${item.location} ${(item as { district?: string }).district || ""}`.toLowerCase()
         if (appliedFilters.area === "hcm") {
           return loc.includes("hồ chí minh") || loc.includes("hcm") || loc.includes("tp.hcm")
         }

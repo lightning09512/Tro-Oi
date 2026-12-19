@@ -75,12 +75,14 @@ export default function MessagesPage() {
   const [scheduleTime, setScheduleTime] = useState("17:30")
   const [scheduleNote, setScheduleNote] = useState("")
   const [reportModalOpen, setReportModalOpen] = useState(false)
+  const [qrModalOpen, setQrModalOpen] = useState(false)
 
   const scheduleDialogRef = useRef<HTMLElement>(null)
   const contactDialogRef = useRef<HTMLElement>(null)
   const qrDialogRef = useRef<HTMLElement>(null)
   useDialogFocus(scheduleDialogRef, () => setScheduleModalOpen(false), scheduleModalOpen)
   useDialogFocus(contactDialogRef, () => setSelectContact(false), selectContact)
+  useDialogFocus(qrDialogRef, () => setQrModalOpen(false), qrModalOpen)
 
   // Zalo-Style Attachments & Interactive Features
   const imageInputRef = useRef<HTMLInputElement>(null)
@@ -101,8 +103,6 @@ export default function MessagesPage() {
   const [zoomImageUrl, setZoomImageUrl] = useState<string | null>(null)
   const [emojiOpen, setEmojiOpen] = useState(false)
   const [quickReplyOpen, setQuickReplyOpen] = useState(false)
-  const [qrModalOpen, setQrModalOpen] = useState(false)
-  useDialogFocus(qrDialogRef, () => setQrModalOpen(false), qrModalOpen)
   const [searchInChat, setSearchInChat] = useState(false)
   const [inChatQuery, setInChatQuery] = useState("")
   const [callingState, setCallingState] = useState<{ type: "voice" | "video"; open: boolean } | null>(null)
@@ -1488,7 +1488,7 @@ export default function MessagesPage() {
         )}
 
         {/* Schedule Modal (Hẹn lịch xem phòng) */}
-        {scheduleModalOpen && (
+        {scheduleModalOpen && selected && (
           <div className="dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setScheduleModalOpen(false) }}>
             <section className="action-dialog schedule-dialog" ref={scheduleDialogRef} role="dialog" aria-modal="true" aria-labelledby="schedule-modal-title">
               <button className="dialog-close" onClick={() => setScheduleModalOpen(false)} aria-label="Đóng"><Icon name="close" /></button>
